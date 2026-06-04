@@ -1,0 +1,37 @@
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%;width:100%;font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+body{background-color:var(--color-light,#F1F5F9);color:var(--color-text-primary,#0F172A);line-height:1.5}
+a{text-decoration:none;color:var(--color-text-link,#2563EB);transition:color 0.15s ease}
+a:hover{color:var(--color-primary-hover)}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+
+::selection{background-color:var(--color-primary-light,#DBEAFE);color:var(--color-primary,#2563EB)}
+:focus-visible{outline:2px solid var(--color-focus,var(--color-primary));outline-offset:2px;border-radius:2px}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes modalEnter{from{opacity:0;transform:scale(0.95) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes toastEnter{from{opacity:0;transform:translateX(100%) scale(0.9)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes dropdownEnter{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tooltipEnter{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideInRight{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+@keyframes scaleIn{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+@keyframes skeleton{0%{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes shimmer{0%{opacity:0.6}50%{opacity:1}100%{opacity:0.6}}
+@keyframes badgePulse{0%{transform:scale(1)}50%{transform:scale(1.05)}100%{transform:scale(1)}}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--color-medium,#94A3B8);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--color-text-secondary)}
+
+@media(max-width:768px){.uhr-nav{position:fixed!important;transform:translateX(-100%)!important;z-index:1001!important}.uhr-nav-open{transform:translateX(0)!important}.uhr-nav-toggle{display:flex!important}}
+@media(max-width:640px){body{padding-bottom:env(safe-area-inset-bottom)}}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+
+@supports(padding:max(0px)){body,header,footer{padding-left:min(0vmin,env(safe-area-inset-left));padding-right:min(0vmin,env(safe-area-inset-right))}}

@@ -1,0 +1,33 @@
+import{useTheme}from'../providers/ThemeProvider';
+
+export function useThemeTokens(){
+  const{theme,tokens}=useTheme();
+  return{
+    primary:'var(--color-primary)',
+    secondary:'var(--color-secondary)',
+    accent:'var(--color-accent)',
+    success:'var(--color-success)',
+    warning:'var(--color-warning)',
+    error:'var(--color-error)',
+    info:'var(--color-info)',
+    dark:'var(--color-dark)',
+    light:'var(--color-light)',
+    surface:'var(--color-surface)',
+    border:'var(--color-border)',
+    textPrimary:'var(--color-text-primary)',
+    textSecondary:'var(--color-text-secondary)',
+    textInverse:'var(--color-text-inverse)',
+    fontHeading:'var(--font-family-heading)',
+    fontBody:'var(--font-family-body)',
+    shadowSm:'var(--shadow-sm)',
+    shadowMd:'var(--shadow-md)',
+    shadowLg:'var(--shadow-lg)',
+    borderWidth:'var(--border-width)',
+    borderRadiusSm:'var(--border-radius-sm)',
+    borderRadiusMd:'var(--border-radius-md)',
+    borderRadiusLg:'var(--border-radius-lg)',
+    transitionDuration:'var(--transition-duration)',
+    isNeo:theme==='neobrutalism',
+    isMin:theme==='minimalism',
+  };
+}

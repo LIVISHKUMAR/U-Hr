@@ -1,0 +1,61 @@
+name: Deploy to Kubernetes
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        default: 'staging'
+        options:
+          - staging
+          - production
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment || 'staging' }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'staging' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.KUBECONFIG }}" > $HOME/.kube/config
+
+      - name: Apply namespaces
+        run: kubectl apply -f k8s/00-namespaces.yaml
+
+      - name: Deploy infrastructure
+        run: |
+          kubectl apply -f k8s/01-postgres.yaml
+          kubectl apply -f k8s/02-redis.yaml
+          kubectl rollout status statefulset/postgres -n hrim-staging --timeout=120s
+
+      - name: Deploy all services
+        run: |
+          for f in k8s/0[3-9]*.yaml k8s/1[0-9]*.yaml; do
+            kubectl apply -f "$f" -n hrim-staging
+          done
+
+      - name: Deploy web
+        run: kubectl apply -f k8s/05-web.yaml -n hrim-staging
+
+      - name: Wait for deployments
+        run: |
+          kubectl rollout status deployment/auth-service -n hrim-staging --timeout=180s
+          kubectl rollout status deployment/api-gateway -n hrim-staging --timeout=180s
+          kubectl rollout status deployment/web -n hrim-staging --timeout=180s
+
+      - name: Verify deployment
+        run: |
+          kubectl get pods -n hrim-staging
+          kubectl get services -n hrim-staging

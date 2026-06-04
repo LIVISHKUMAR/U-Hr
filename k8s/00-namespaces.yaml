@@ -1,0 +1,26 @@
+# Kubernetes Namespaces for HRIM System
+# Requirement 17.2: Horizontal Scaling with Kubernetes orchestration
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hrim-dev
+  labels:
+    environment: dev
+    app: hrim
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hrim-staging
+  labels:
+    environment: staging
+    app: hrim
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hrim-production
+  labels:
+    environment: production
+    app: hrim

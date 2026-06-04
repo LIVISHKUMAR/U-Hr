@@ -1,0 +1,323 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: uhr-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-uhr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-uhr_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-uhr_main}
+    ports: ['5432:5432']
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    healthcheck:
+      test: ['CMD-SHELL','pg_isready -U uhr']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: uhr-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@uhr.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin123}
+      PGADMIN_LISTEN_PORT: 80
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports: ['${PGADMIN_PORT:-5050}:80']
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, wget -q --spider http://localhost:80/misc/ping || exit 1]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { memory: 256M, cpus: 0.5 }
+        reservations: { memory: 128M, cpus: 0.1 }
+    restart: unless-stopped
+    networks:
+      - uhr-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: uhr-redis
+    ports: ['6379:6379']
+    healthcheck:
+      test: ['CMD','redis-cli','ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: uhr-kafka
+    depends_on: [zookeeper]
+    ports: ['9092:9092']
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: uhr-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+
+  eureka-server:
+    build: ./services/eureka-server
+    container_name: uhr-eureka
+    ports: ['8761:8761']
+
+  auth-service:
+    build: ./services/auth-service
+    container_name: uhr-auth-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports: ['8082:8082']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      UHR_SECURITY_BOOTSTRAP_ADMIN_USERNAME: ${ADMIN_USERNAME:-admin@uhr}
+      UHR_SECURITY_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      UHR_SECURITY_BOOTSTRAP_ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@uhr.com}
+      UHR_SECURITY_BOOTSTRAP_ADMIN_FULLNAME: ${ADMIN_FULLNAME:-HR Admin}
+      UHR_CORS_ALLOWED_ORIGINS: 'http://localhost:3040,http://localhost:8080,http://127.0.0.1:3040'
+
+  api-gateway:
+    build: ./services/api-gateway
+    container_name: uhr-api-gateway
+    depends_on: [eureka-server, postgres, auth-service]
+    ports: ['8080:8080']
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  employee-service:
+    build: ./services/employee-service
+    container_name: uhr-employee-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8081:8081']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  attendance-service:
+    build: ./services/attendance-service
+    container_name: uhr-attendance-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8083:8083']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  leave-service:
+    build: ./services/leave-service
+    container_name: uhr-leave-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8084:8084']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  payroll-service:
+    build: ./services/payroll-service
+    container_name: uhr-payroll-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8085:8085']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  recruitment-service:
+    build: ./services/recruitment-service
+    container_name: uhr-recruitment-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8086:8086']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  performance-service:
+    build: ./services/performance-service
+    container_name: uhr-performance-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8087:8087']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  training-service:
+    build: ./services/training-service
+    container_name: uhr-training-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8088:8088']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  benefits-service:
+    build: ./services/benefits-service
+    container_name: uhr-benefits-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8089:8089']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  compliance-service:
+    build: ./services/compliance-service
+    container_name: uhr-compliance-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8090:8090']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  separation-service:
+    build: ./services/separation-service
+    container_name: uhr-separation-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8091:8091']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  analytics-service:
+    build: ./services/analytics-service
+    container_name: uhr-analytics-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8092:8092']
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  onboarding-service:
+    build: ./services/onboarding-service
+    container_name: uhr-onboarding-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8093:8093']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  approval-service:
+    build: ./services/approval-service
+    container_name: uhr-approval-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8094:8094']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  notification-service:
+    build: ./services/notification-service
+    container_name: uhr-notification-service
+    depends_on: [postgres, eureka-server]
+    ports: ['8095:8095']
+    environment:
+      DB_HOST: postgres
+      DB_PORT: ${POSTGRES_PORT:-5432}
+      DB_NAME: ${POSTGRES_DB:-uhr_main}
+      DB_USER: ${POSTGRES_USER:-uhr}
+      DB_PASS: ${POSTGRES_PASSWORD:-uhr_pass}
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SMTP_HOST: $${SMTP_HOST:smtp.gmail.com}
+      SMTP_PORT: $${SMTP_PORT:587}
+      SMTP_USERNAME: $${SMTP_USERNAME:}
+      SMTP_PASSWORD: $${SMTP_PASSWORD:}
+
+  web:
+    image: node:20-alpine
+    container_name: uhr-web
+    working_dir: /app
+    volumes:
+      - './packages/web:/app'
+      - './packages/design-system:/design-system'
+    command: sh -c 'cd /design-system && npm install --no-audit --no-fund && npm run build && cd /app && npm install --no-audit --no-fund && npm run dev'
+    ports: ['3040:3040']
+    depends_on: [api-gateway]
+
+volumes:
+  postgres_data:
+  pgadmin_data:
+    name: uhr-pgadmin-data
+
+
+networks:
+  uhr-net:
+    name: uhr-net
+    driver: bridge
+
