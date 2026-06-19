@@ -30,32 +30,136 @@ spring:
           enabled: true
           lower-case-service-id: true
       routes:
-        - id: auth-service
+        # Auth family (more specific first)
+        - id: feature-flags
           uri: lb://auth-service
           predicates:
-            - Path=/api/v1/auth/**
+            - Path=/api/v1/feature-flags/**
+        - id: admin-rbac
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/v1/admin/rbac/**
+        - id: audit-logs
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/v1/audit-logs/**
         - id: health-service
           uri: lb://auth-service
           predicates:
             - Path=/api/v1/health/**
-        - id: employee-service
-          uri: lb://employee-service
-          predicates: [Path=/api/v1/employees/**]
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/v1/auth/**
+        # Attendance family
+        - id: attendance-regularizations
+          uri: lb://attendance-service
+          predicates: [Path=/api/v1/attendance/regularizations/**]
+        - id: attendance-reports
+          uri: lb://attendance-service
+          predicates: [Path=/api/v1/attendance/reports/**]
         - id: attendance-service
           uri: lb://attendance-service
           predicates: [Path=/api/v1/attendance/**]
+        # Leave family
+        - id: leave-policies
+          uri: lb://leave-service
+          predicates: [Path=/api/v1/leave/policies/**]
+        - id: leave-holidays
+          uri: lb://leave-service
+          predicates: [Path=/api/v1/leave/holidays/**]
+        - id: leave-reports
+          uri: lb://leave-service
+          predicates: [Path=/api/v1/leave/reports/**]
+        - id: leave-accrual
+          uri: lb://leave-service
+          predicates: [Path=/api/v1/leave/accrual/**]
         - id: leave-service
           uri: lb://leave-service
           predicates: [Path=/api/v1/leave/**]
-        - id: payroll-service
+        # Approval family
+        - id: approval-delegations
+          uri: lb://approval-service
+          predicates: [Path=/api/v1/approvals/delegations/**]
+        - id: approval-workflows
+          uri: lb://approval-service
+          predicates: [Path=/api/v1/approvals/workflows/**]
+        - id: approval-service
+          uri: lb://approval-service
+          predicates: [Path=/api/v1/approvals/**]
+        # Notification family
+        - id: in-app-notifications
+          uri: lb://notification-service
+          predicates: [Path=/api/v1/notifications/in-app/**]
+        - id: notification-service
+          uri: lb://notification-service
+          predicates: [Path=/api/v1/notifications/**]
+        # Analytics family
+        - id: analytics-reports
+          uri: lb://analytics-service
+          predicates: [Path=/api/v1/reports/**]
+        - id: analytics-service
+          uri: lb://analytics-service
+          predicates: [Path=/api/v1/analytics/**]
+        # Phase 5: Expense Claims (employee-service)
+        - id: expense-claims
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/expense-claims/**]
+        # Phase 4: Succession & Retention (employee-service)
+        - id: succession-service
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/succession/**]
+        - id: admin-retention
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/admin/retention/**]
+        # Phase 4: Engagement & AI (analytics-service)
+        - id: engagement-service
+          uri: lb://analytics-service
+          predicates: [Path=/api/v1/engagement/**]
+        - id: ai-recommendations
+          uri: lb://analytics-service
+          predicates: [Path=/api/v1/ai/recommendations/**]
+        # Phase 4: Multi-country payroll
+        - id: country-payroll
           uri: lb://payroll-service
-          predicates: [Path=/api/v1/payroll/**]
+          predicates: [Path=/api/v1/payroll/countries/**]
+        # Catch-alls
+        - id: employee-service
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/employees/**]
+        - id: org-chart
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/org-chart/**]
+        - id: custom-fields
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/custom-fields/**]
+        - id: attendance-rules
+          uri: lb://attendance-service
+          predicates: [Path=/api/v1/attendance/rules/**]
+        - id: documents
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/documents/**]
+        - id: manager-dashboard
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/manager/**]
+        - id: profile-updates
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/profile-updates/**]
+        - id: compliance-data
+          uri: lb://compliance-service
+          predicates: [Path=/api/v1/compliance/data/**]
         - id: recruitment-service
           uri: lb://recruitment-service
           predicates: [Path=/api/v1/recruitment/**]
+        - id: payroll-service
+          uri: lb://payroll-service
+          predicates: [Path=/api/v1/payroll/**]
         - id: performance-service
           uri: lb://performance-service
           predicates: [Path=/api/v1/performance/**]
+        - id: training-nominations
+          uri: lb://training-service
+          predicates: [Path=/api/v1/training/nominations/**]
         - id: training-service
           uri: lb://training-service
           predicates: [Path=/api/v1/training/**]
@@ -68,19 +172,28 @@ spring:
         - id: separation-service
           uri: lb://separation-service
           predicates: [Path=/api/v1/separation/**]
-        - id: analytics-service
-          uri: lb://analytics-service
-          predicates: [Path=/api/v1/analytics/**]
+        - id: integrations
+          uri: lb://employee-service
+          predicates: [Path=/api/v1/integrations/**]
+        - id: sso-mfa
+          uri: lb://auth-service
+          predicates: [Path=/api/v1/auth/sso/**]
         - id: onboarding-service
           uri: lb://onboarding-service
           predicates: [Path=/api/v1/onboarding/**]
-        - id: approval-service
-          uri: lb://approval-service
-          predicates: [Path=/api/v1/approvals/**]
-        - id: notification-service
-          uri: lb://notification-service
-          predicates: [Path=/api/v1/notifications/**]
 eureka:
   client:
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true

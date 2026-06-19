@@ -48,8 +48,13 @@ public class ApprovalRequest {
     private LocalDateTime completedAt;
 
     private String summary;
-
     private String payload;
+
+    // Phase 1.5 additions
+    private UUID finalDecisionBy;
+    private LocalDateTime finalDecisionAt;
+    private LocalDateTime cancelledAt;
+    private String cancellationReason;
 
     private LocalDateTime createdAt;
 

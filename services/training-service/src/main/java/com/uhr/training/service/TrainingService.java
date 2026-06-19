@@ -6,8 +6,9 @@ import com.uhr.training.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.List;
-import java.util.UUID;
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -81,7 +82,7 @@ public class TrainingService {
     }
 
     @Transactional
-    public TrainingNomination completeNomination(UUID id, Double score, String certificateUrl) {
+    public TrainingNomination completeNomination(UUID id, BigDecimal score, String certificateUrl) {
         TrainingNomination nomination = getNominationById(id);
         nomination.setStatus(TrainingNomination.NominationStatus.COMPLETED);
         nomination.setScore(score);
@@ -138,5 +139,44 @@ public class TrainingService {
 
     public List<Course> getCoursesByCompany(UUID companyId) {
         return courseRepository.findByCompanyId(companyId);
+    }
+
+    // --- Stats ---
+
+    public Map<String, Object> getStats(UUID companyId) {
+        List<TrainingProgram> programs = programRepository.findByCompanyId(companyId);
+        List<Course> courses = courseRepository.findByCompanyId(companyId);
+        List<TrainingNomination> nominations = nominationRepository.findAll();
+
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("totalPrograms", programs.size());
+        stats.put("activePrograms", programs.stream().filter(p -> "IN_PROGRESS".equals(p.getStatus().name())).count());
+        stats.put("plannedPrograms", programs.stream().filter(p -> "PLANNED".equals(p.getStatus().name())).count());
+        stats.put("completedPrograms", programs.stream().filter(p -> "COMPLETED".equals(p.getStatus().name())).count());
+        stats.put("totalCourses", courses.size());
+        stats.put("mandatoryCourses", courses.stream().filter(Course::getIsMandatory).count());
+        stats.put("totalNominations", nominations.size());
+        stats.put("completedNominations", nominations.stream().filter(n -> "COMPLETED".equals(n.getStatus().name())).count());
+        stats.put("droppedNominations", nominations.stream().filter(n -> "DROPPED".equals(n.getStatus().name())).count());
+        double avgScore = nominations.stream().filter(n -> n.getScore() != null).mapToDouble(TrainingNomination::getScore).average().orElse(0);
+        stats.put("avgScore", Math.round(avgScore * 10.0) / 10.0);
+        long certsIssued = nominations.stream().filter(n -> n.getCertificateUrl() != null && !n.getCertificateUrl().isBlank()).count();
+        stats.put("certificatesIssued", certsIssued);
+        return stats;
+    }
+
+    public List<Map<String, Object>> getNominationsByProgramSummary(UUID companyId) {
+        List<TrainingProgram> programs = programRepository.findByCompanyId(companyId);
+        return programs.stream().map(p -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("programId", p.getId());
+            m.put("title", p.getTitle());
+            m.put("status", p.getStatus().name());
+            List<TrainingNomination> noms = nominationRepository.findByProgramId(p.getId());
+            m.put("totalNominations", noms.size());
+            m.put("completed", noms.stream().filter(n -> "COMPLETED".equals(n.getStatus().name())).count());
+            m.put("dropped", noms.stream().filter(n -> "DROPPED".equals(n.getStatus().name())).count());
+            return m;
+        }).collect(Collectors.toList());
     }
 }

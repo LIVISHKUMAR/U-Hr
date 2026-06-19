@@ -23,6 +23,7 @@ public class PayrollRun {
   private Double arrears;
   private Double overtimePay;
   private Double loanRecovery;
+  private Double eotmBonus;
   private String status;
   private LocalDate processedDate;
   private UUID processedBy;

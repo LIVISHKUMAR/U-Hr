@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -17,6 +18,20 @@ import java.util.UUID;
 public class TrainingController {
 
     private final TrainingService trainingService;
+
+    // --- Stats ---
+
+    @GetMapping("/stats")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','HR_EXECUTIVE')")
+    public ResponseEntity<Map<String, Object>> getStats(@RequestParam UUID companyId) {
+        return ResponseEntity.ok(trainingService.getStats(companyId));
+    }
+
+    @GetMapping("/nominations/summary")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','HR_EXECUTIVE')")
+    public ResponseEntity<List<Map<String, Object>>> getNominationsSummary(@RequestParam UUID companyId) {
+        return ResponseEntity.ok(trainingService.getNominationsByProgramSummary(companyId));
+    }
 
     // --- Programs ---
 

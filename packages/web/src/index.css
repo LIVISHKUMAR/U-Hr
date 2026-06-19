@@ -35,3 +35,44 @@ input,select,textarea{font-family:inherit}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
 
 @supports(padding:max(0px)){body,header,footer{padding-left:min(0vmin,env(safe-area-inset-left));padding-right:min(0vmin,env(safe-area-inset-right))}}
+
+/* PWA mobile responsive utilities */
+@media(max-width:768px){
+  .uhr-page-grid{grid-template-columns:1fr!important}
+  .uhr-page-grid-2{grid-template-columns:1fr!important}
+  .uhr-page-grid-3{grid-template-columns:1fr!important}
+  .uhr-page-grid-4{grid-template-columns:1fr!important}
+  .uhr-page-header{flex-direction:column!important;align-items:flex-start!important;gap:12px!important}
+  .uhr-page-header h2{font-size:18px!important}
+  .uhr-page-header p{font-size:12px!important}
+  .uhr-page-tabs{flex-wrap:wrap!important}
+  .uhr-page-tabs button{font-size:11px!important;padding:6px 10px!important}
+  .uhr-page-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .uhr-page-table{min-width:600px}
+  .uhr-page-card{padding:12px!important}
+  .uhr-page-card-header{flex-direction:column!important;align-items:flex-start!important;gap:8px!important}
+  .uhr-page-form{flex-direction:column!important}
+  .uhr-page-form > *{width:100%!important}
+  .uhr-page-actions{flex-wrap:wrap!important}
+  .uhr-page-actions button{flex:1;min-width:80px}
+  .uhr-page-stats{grid-template-columns:repeat(2,1fr)!important}
+  .uhr-page-modal{width:calc(100vw - 32px)!important;max-height:calc(100vh - 64px)!important;margin:16px!important}
+}
+
+@media(max-width:480px){
+  .uhr-page-stats{grid-template-columns:1fr!important}
+  .uhr-page-tabs{gap:4px!important}
+  .uhr-page-tabs button{font-size:10px!important;padding:4px 8px!important}
+}
+
+/* Touch-friendly tap targets */
+@media(pointer:coarse){
+  button,min-height:32px{min-height:44px}
+  input,select,textarea{min-height:44px}
+  a{min-height:44px;display:inline-flex;align-items:center}
+}
+
+/* Safe area padding for notched phones */
+@supports(padding:max(0px)){
+  .uhr-page-main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+}

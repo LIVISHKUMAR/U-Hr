@@ -59,6 +59,8 @@ public class OnboardingRecord {
 
     private String status;
 
+    private String notes;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

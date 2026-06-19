@@ -4,16 +4,25 @@ import com.uhr.employee.repository.EmployeeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 public class EmployeeService {
   private final EmployeeRepository repo;
+  private final FieldMaskingService fieldMaskingService;
   private final AtomicLong counter = new AtomicLong(1000);
-  public List<Employee> findAll() { return repo.findAll(); }
-  public Employee findById(UUID id) { return repo.findById(id).orElseThrow(); }
+
+  public List<Employee> findAll() {
+    return repo.findAll().stream().map(fieldMaskingService::maskForCurrentUser).collect(Collectors.toList());
+  }
+  public Employee findById(UUID id) {
+    return fieldMaskingService.maskForCurrentUser(repo.findById(id).orElseThrow());
+  }
   @Transactional
   public Employee create(Employee e) {
     if (e.getEmployeeId() == null) e.setEmployeeId(generateEmployeeId());

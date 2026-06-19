@@ -40,3 +40,52 @@ export function useCancelLeave() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (id: string) => leaveApi.cancel(id).then(r => r.data), onSuccess: () => qc.invalidateQueries({ queryKey: ['leaveApplications'] }) });
 }
+
+// Phase 1.4 hooks
+export function useLeaveBalanceSummary(employeeId: string, year?: number) {
+  return useQuery({
+    queryKey: ['leaveBalances', 'summary', employeeId, year],
+    queryFn: () => leaveApi.balancesSummary(employeeId, year).then(r => r.data),
+    enabled: !!employeeId,
+  });
+}
+
+export function useHolidays(params?: any) {
+  return useQuery({ queryKey: ['holidays', params], queryFn: () => leaveApi.holidays(params).then(r => r.data) });
+}
+
+export function useHolidayCalendars() {
+  return useQuery({ queryKey: ['holidayCalendars'], queryFn: () => leaveApi.holidayCalendars().then(r => r.data) });
+}
+
+export function useLeavePolicies(params?: any) {
+  return useQuery({ queryKey: ['leavePolicies', params], queryFn: () => leaveApi.policies(params).then(r => r.data) });
+}
+
+export function useMyPolicyAssignments(employeeId: string) {
+  return useQuery({
+    queryKey: ['leavePolicies', 'assignments', employeeId],
+    queryFn: () => leaveApi.policyAssignments(employeeId).then(r => r.data),
+    enabled: !!employeeId,
+  });
+}
+
+export function useMyAccrual(employeeId: string) {
+  return useQuery({
+    queryKey: ['leaveAccrual', employeeId],
+    queryFn: () => leaveApi.accrual(employeeId).then(r => r.data),
+    enabled: !!employeeId,
+  });
+}
+
+export function useEvaluateLeave() {
+  return useMutation({ mutationFn: (data: any) => leaveApi.evaluate(data).then(r => r.data) });
+}
+
+export function useEmployeeLeaveReport(employeeId: string, params?: any) {
+  return useQuery({
+    queryKey: ['leaveReports', 'employee', employeeId, params],
+    queryFn: () => leaveApi.reports.employee(employeeId, params).then(r => r.data),
+    enabled: !!employeeId,
+  });
+}

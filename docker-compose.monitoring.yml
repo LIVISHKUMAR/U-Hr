@@ -1,0 +1,36 @@
+# docker-compose.monitoring.yml — Monitoring overlay.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up
+
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: uhr-prometheus
+    ports: ['9090:9090']
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=30d'
+    restart: unless-stopped
+    networks:
+      - uhr-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: uhr-grafana
+    ports: ['3000:3000']
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin123
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - uhr-net
+
+volumes:
+  prometheus_data:
+  grafana_data:

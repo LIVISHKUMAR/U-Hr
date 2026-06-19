@@ -25,3 +25,16 @@ eureka:
 app:
   jwt:
     secret: dXJjcmVhdGVkLXNlY3JldC1rZXktZm9yLXVoci1wbGF0Zm9ybS0yMDI0LXNlY3VyZS1rZXk=
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true

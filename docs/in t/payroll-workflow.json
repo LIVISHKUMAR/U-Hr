@@ -1,0 +1,1096 @@
+{
+  "payroll_system": {
+    "name": "U Hr Payroll Management System",
+    "version": "1.0.0",
+    "type": "microservice",
+    "port": 8085,
+    "database": "PostgreSQL",
+    "workflow": {
+      "total_phases": 6,
+      "phase_1": {
+        "name": "Configuration & Setup",
+        "description": "HR creates employee master and defines salary structures",
+        "sequence": 1,
+        "status": "CONFIGURATION",
+        "steps": [
+          {
+            "step_id": 1,
+            "name": "Create Employee Master",
+            "actor": "HR Manager",
+            "description": "Register employee with personal details",
+            "input": {
+              "employee_id": "EMP-001",
+              "first_name": "Rahul",
+              "last_name": "Kumar",
+              "email": "rahul@company.com",
+              "date_of_joining": "2023-01-15",
+              "department": "Engineering",
+              "position": "Software Engineer",
+              "employment_type": "Full-time"
+            },
+            "output": {
+              "status": "ACTIVE",
+              "record_created_in": "employees table"
+            }
+          },
+          {
+            "step_id": 2,
+            "name": "Define Salary Structure",
+            "actor": "HR Manager / Payroll Manager",
+            "description": "Set up earnings and deductions for employee",
+            "input": {
+              "employee_id": "EMP-001",
+              "effective_from": "2023-01-15",
+              "is_active": true,
+              "earnings": {
+                "basic_salary": 50000,
+                "hra": 10000,
+                "transport_allowance": 5000,
+                "medical_allowance": 2000,
+                "special_allowance": 5000,
+                "performance_bonus": 10000,
+                "overtime_pay": 0,
+                "shift_allowance": 0,
+                "other_allowances": 3000
+              },
+              "deductions": {
+                "provident_fund": "12% of capped wages",
+                "esi": "0.75% if gross <= 21000",
+                "professional_tax": "slab based",
+                "income_tax": "TDS based",
+                "loan_recovery": 0,
+                "advance_recovery": 0,
+                "other_deductions": 0
+              }
+            },
+            "calculation": {
+              "step_1": {
+                "pf_wages": "min(Basic + DA, 15000) = 15000",
+                "pf_employee": "12% × 15000 = 1800"
+              },
+              "step_2": {
+                "gross_earnings": "50000 + 10000 + 5000 + 2000 + 5000 + 10000 + 0 + 0 + 3000 = 85000"
+              },
+              "step_3": {
+                "esi_employee": "0.75% × 85000 = 637.50"
+              },
+              "step_4": {
+                "professional_tax": "85000 > 10000 = 200"
+              },
+              "step_5": {
+                "net_salary": "85000 - (1800 + 637.50 + 200) = 82362.50"
+              }
+            },
+            "output": {
+              "salary_structure_id": "SS-001",
+              "gross_salary": 85000,
+              "net_salary": 82362.50,
+              "status": "ACTIVE",
+              "record_created_in": "salary_structures table"
+            }
+          },
+          {
+            "step_id": 3,
+            "name": "System Auto-Calculates",
+            "actor": "PayrollCalculator Component",
+            "description": "Auto-calculate deductions based on rates",
+            "triggered_by": "createSalaryStructure() method",
+            "process": [
+              "Calculate PF (12% of capped wages)",
+              "Calculate ESI (0.75% if eligible)",
+              "Calculate Professional Tax (slab-based)",
+              "Calculate Income Tax (TDS from annual)",
+              "Set Gross and Net Salary"
+            ],
+            "output": {
+              "status": "CALCULATED",
+              "fields_updated": [
+                "provident_fund",
+                "esi",
+                "professional_tax",
+                "income_tax",
+                "gross_salary",
+                "net_salary"
+              ]
+            }
+          }
+        ]
+      },
+      "phase_2": {
+        "name": "Monthly Payroll Processing",
+        "description": "Execute payroll calculation for all employees",
+        "sequence": 2,
+        "status": "PROCESSING",
+        "trigger": "HR clicks 'Run Payroll' button",
+        "steps": [
+          {
+            "step_id": 1,
+            "name": "Initialize Payroll Run",
+            "actor": "Payroll Manager",
+            "description": "Start payroll processing for specific month",
+            "input": {
+              "company_id": "UUID",
+              "month": 5,
+              "year": 2026,
+              "currency": "INR"
+            },
+            "endpoint": "POST /api/v1/payroll/runs/calculate",
+            "http_method": "POST",
+            "required_role": "SUPER_ADMIN, PAYROLL_MANAGER"
+          },
+          {
+            "step_id": 2,
+            "name": "Fetch Active Salary Structures",
+            "actor": "PayrollService",
+            "description": "Query all active salary structures for company",
+            "query": "salaryRepo.findByCompanyId(companyId)",
+            "output": {
+              "total_employees": "N",
+              "records_fetched": "List<SalaryStructure>"
+            }
+          },
+          {
+            "step_id": 3,
+            "name": "Calculate Each Employee Payroll",
+            "actor": "PayrollCalculator",
+            "description": "Loop through each employee and calculate monthly payroll",
+            "for_each_employee": {
+              "employee_id": "EMP-001",
+              "calculations": {
+                "gross_pay": {
+                  "formula": "Basic + HRA + Transport + Medical + Special + Bonus + Overtime + Shift + Other",
+                  "example": "50000 + 10000 + 5000 + 2000 + 5000 + 10000 + 0 + 0 + 3000 = 85000"
+                },
+                "pf_calculation": {
+                  "pf_wages": "min(Basic, 15000) = 15000",
+                  "employee_rate": "12%",
+                  "employee_contribution": "1800",
+                  "employer_rate": "3.67%",
+                  "employer_contribution": "550.50"
+                },
+                "esi_calculation": {
+                  "condition": "if (gross_pay <= 21000)",
+                  "rate": "0.75%",
+                  "amount": "637.50",
+                  "employer_amount": "2762.50"
+                },
+                "professional_tax": {
+                  "slab_1": {
+                    "range": "<= 7500",
+                    "tax": 0
+                  },
+                  "slab_2": {
+                    "range": "7501 - 10000",
+                    "tax": 175
+                  },
+                  "slab_3": {
+                    "range": "> 10000",
+                    "tax": 200
+                  },
+                  "applied": 200
+                },
+                "income_tax_tds": {
+                  "method": "Annual calculation divided by 12",
+                  "annual_gross": 1020000,
+                  "standard_deduction": 50000,
+                  "taxable_annual": 970000,
+                  "tax_slabs": [
+                    {
+                      "range": "0 - 300000",
+                      "rate": "0%",
+                      "tax": 0
+                    },
+                    {
+                      "range": "300001 - 600000",
+                      "rate": "5%",
+                      "tax": "300000 × 5% = 15000"
+                    },
+                    {
+                      "range": "600001 - 900000",
+                      "rate": "10%",
+                      "tax": "300000 × 10% = 30000"
+                    },
+                    {
+                      "range": "900001 - 970000",
+                      "rate": "15%",
+                      "tax": "70000 × 15% = 10500"
+                    }
+                  ],
+                  "total_annual_tax": 55500,
+                  "monthly_tds": 4625,
+                  "applied": 4625
+                },
+                "other_deductions": {
+                  "loan_recovery": 500,
+                  "advance_recovery": 250,
+                  "other_deductions": 0
+                },
+                "total_deductions": {
+                  "pf": 1800,
+                  "esi": 637.50,
+                  "professional_tax": 200,
+                  "tds": 4625,
+                  "loan_recovery": 500,
+                  "advance_recovery": 250,
+                  "total": 8012.50
+                },
+                "net_pay": {
+                  "formula": "Gross Pay - Total Deductions",
+                  "calculation": "85000 - 8012.50 = 76987.50"
+                }
+              }
+            }
+          },
+          {
+            "step_id": 4,
+            "name": "Create PayrollRun Records",
+            "actor": "PayrollService",
+            "description": "Save calculated payroll to database",
+            "entity": "PayrollRun",
+            "fields": {
+              "id": "UUID (auto-generated)",
+              "company_id": "UUID",
+              "employee_id": "UUID",
+              "month": 5,
+              "year": 2026,
+              "gross_pay": 85000,
+              "pf": 1800,
+              "esi": 637.50,
+              "professional_tax": 200,
+              "tds": 4625,
+              "bonus": 10000,
+              "overtime_pay": 0,
+              "loan_recovery": 500,
+              "total_deductions": 8012.50,
+              "net_pay": 76987.50,
+              "status": "CALCULATED",
+              "processed_date": "2026-05-31",
+              "created_at": "timestamp"
+            },
+            "database_table": "payroll_runs",
+            "output": "List<PayrollRun> with status CALCULATED"
+          },
+          {
+            "step_id": 5,
+            "name": "Review & Validation",
+            "actor": "HR Manager / Payroll Manager",
+            "description": "Review payroll calculations for accuracy",
+            "checks": [
+              "Verify total payroll amount",
+              "Cross-check with attendance records",
+              "Verify no missing employees",
+              "Check for overpayments or underpayments",
+              "Validate deduction amounts"
+            ],
+            "ui_endpoint": "GET /api/v1/payroll/runs?companyId=X&month=5&year=2026",
+            "actions": {
+              "if_correct": "Proceed to lock payroll",
+              "if_error": "Unlock and recalculate"
+            }
+          }
+        ]
+      },
+      "phase_3": {
+        "name": "Validation & Locking",
+        "description": "Finalize payroll calculations",
+        "sequence": 3,
+        "status": "LOCKING",
+        "steps": [
+          {
+            "step_id": 1,
+            "name": "HR Verifies Calculations",
+            "actor": "Payroll Manager",
+            "description": "Final verification before locking",
+            "verification_items": [
+              "Total gross matches budgets",
+              "No calculation errors",
+              "All employees included",
+              "Attendance reconciliation complete"
+            ]
+          },
+          {
+            "step_id": 2,
+            "name": "Lock Payroll Run",
+            "actor": "Payroll Manager",
+            "description": "Finalize payroll and prevent modifications",
+            "endpoint": "PUT /api/v1/payroll/runs/{payrollRunId}/lock",
+            "http_method": "PUT",
+            "required_role": "SUPER_ADMIN, PAYROLL_MANAGER",
+            "input": {
+              "payroll_run_id": "UUID"
+            },
+            "process": {
+              "find_record": "payrollRepo.findById(id)",
+              "update_status": "status = LOCKED",
+              "set_timestamp": "locked_at = LocalDateTime.now()",
+              "save": "payrollRepo.save(run)",
+              "event": "PayrollLocked event emitted"
+            },
+            "output": {
+              "status": "LOCKED",
+              "locked_at": "timestamp",
+              "modifications_prevented": true
+            }
+          },
+          {
+            "step_id": 3,
+            "name": "Option: Unlock if Correction Needed",
+            "actor": "Payroll Manager",
+            "description": "Revert locked payroll for corrections",
+            "endpoint": "PUT /api/v1/payroll/runs/{payrollRunId}/unlock",
+            "http_method": "PUT",
+            "when_to_use": "If errors found after locking",
+            "process": {
+              "find_record": "payrollRepo.findById(id)",
+              "revert_status": "status = CALCULATED",
+              "clear_lock": "locked_at = null",
+              "save": "payrollRepo.save(run)"
+            },
+            "output": {
+              "status": "CALCULATED",
+              "ready_for_recalculation": true
+            }
+          }
+        ]
+      },
+      "phase_4": {
+        "name": "Payslip Generation",
+        "description": "Create payslip documents for distribution",
+        "sequence": 4,
+        "status": "GENERATING",
+        "trigger": "Payroll status = LOCKED",
+        "steps": [
+          {
+            "step_id": 1,
+            "name": "Fetch PayrollRun Data",
+            "actor": "PayslipGenerator Service",
+            "description": "Retrieve locked payroll records",
+            "query": "payrollRepo.findByCompanyIdAndMonthAndYear(companyId, month, year)",
+            "filters": {
+              "company_id": "UUID",
+              "month": 5,
+              "year": 2026,
+              "status": "LOCKED"
+            }
+          },
+          {
+            "step_id": 2,
+            "name": "Merge Employee Data",
+            "actor": "PayslipGenerator Service",
+            "description": "Combine employee master with payroll data",
+            "data_sources": {
+              "from_payroll_run": [
+                "gross_pay",
+                "pf",
+                "esi",
+                "professional_tax",
+                "tds",
+                "total_deductions",
+                "net_pay",
+                "month",
+                "year"
+              ],
+              "from_employee": [
+                "employee_id",
+                "first_name",
+                "last_name",
+                "email",
+                "department",
+                "position"
+              ],
+              "from_salary_structure": [
+                "basic_salary",
+                "hra",
+                "transport_allowance",
+                "medical_allowance",
+                "special_allowance",
+                "performance_bonus",
+                "overtime_pay"
+              ]
+            }
+          },
+          {
+            "step_id": 3,
+            "name": "Generate Payslip Document",
+            "actor": "PDF Generator / HTML Renderer",
+            "description": "Create formatted payslip document",
+            "formats_supported": [
+              "PDF",
+              "HTML",
+              "Email body"
+            ],
+            "payslip_structure": {
+              "header": {
+                "company_logo": "string",
+                "company_name": "U Hr Inc.",
+                "payslip_title": "SALARY STATEMENT",
+                "period": "May 2026"
+              },
+              "employee_section": {
+                "employee_id": "EMP-001",
+                "employee_name": "Rahul Kumar",
+                "department": "Engineering",
+                "designation": "Software Engineer",
+                "date_of_joining": "2023-01-15",
+                "email": "rahul@company.com"
+              },
+              "earnings_section": {
+                "basic_salary": 50000,
+                "hra": 10000,
+                "transport_allowance": 5000,
+                "medical_allowance": 2000,
+                "special_allowance": 5000,
+                "performance_bonus": 10000,
+                "overtime_pay": 0,
+                "shift_allowance": 0,
+                "other_allowances": 3000,
+                "gross_salary": 85000
+              },
+              "deductions_section": {
+                "provident_fund": 1800,
+                "esi": 637.50,
+                "professional_tax": 200,
+                "income_tax_tds": 4625,
+                "loan_recovery": 500,
+                "advance_recovery": 250,
+                "other_deductions": 0,
+                "total_deductions": 8012.50
+              },
+              "summary_section": {
+                "gross_salary": 85000,
+                "total_deductions": 8012.50,
+                "net_pay": 76987.50,
+                "payment_mode": "Bank Transfer",
+                "bank_account": "****4567"
+              },
+              "footer": {
+                "generation_date": "2026-05-31",
+                "digital_signature": "Optional",
+                "confidentiality_notice": "This is a confidential document"
+              }
+            }
+          },
+          {
+            "step_id": 4,
+            "name": "Store Payslip Reference",
+            "actor": "Document Service",
+            "description": "Save payslip document and track",
+            "storage": {
+              "location": "Cloud Storage / Server",
+              "file_naming": "PAYSLIP_EMP-001_MAY-2026.pdf",
+              "metadata": {
+                "employee_id": "EMP-001",
+                "month": 5,
+                "year": 2026,
+                "generated_date": "timestamp",
+                "status": "READY"
+              }
+            }
+          }
+        ]
+      },
+      "phase_5": {
+        "name": "Distribution & Notifications",
+        "description": "Send payslips to employees",
+        "sequence": 5,
+        "status": "DISTRIBUTING",
+        "trigger": "Payslip generated successfully",
+        "steps": [
+          {
+            "step_id": 1,
+            "name": "Trigger Notification Event",
+            "actor": "NotificationService",
+            "description": "Send payslip ready notification",
+            "event_type": "PAYSLIP_READY",
+            "event_source": "PayrollService"
+          },
+          {
+            "step_id": 2,
+            "name": "Fetch Notification Template",
+            "actor": "NotificationService",
+            "description": "Load pre-configured email template",
+            "template_key": "PAYSLIP_READY",
+            "template_data": {
+              "name": "Payslip Available",
+              "channel": "EMAIL",
+              "subject": "Payslip for {{month}} {{year}} is now available",
+              "body_template": "<p>Hi {{employeeName}},</p><p>Your payslip for {{month}} {{year}} is now available.</p><p>Net Pay: {{currency}} {{netPay}}</p><p>Log in to view and download your payslip.</p>",
+              "description": "Sent when monthly payslip is generated"
+            }
+          },
+          {
+            "step_id": 3,
+            "name": "Populate Template Variables",
+            "actor": "NotificationService",
+            "description": "Replace placeholders with actual values",
+            "variables": {
+              "employeeName": "Rahul Kumar",
+              "month": "May",
+              "year": 2026,
+              "currency": "INR",
+              "netPay": 76987.50
+            },
+            "populated_email": {
+              "subject": "Payslip for May 2026 is now available",
+              "body": "<p>Hi Rahul Kumar,</p><p>Your payslip for May 2026 is now available.</p><p>Net Pay: INR 76987.50</p><p>Log in to view and download your payslip.</p>"
+            }
+          },
+          {
+            "step_id": 4,
+            "name": "Send Email Notification",
+            "actor": "Email Service (SMTP)",
+            "description": "Deliver email to employee",
+            "to": "rahul@company.com",
+            "cc": [],
+            "bcc": [],
+            "subject": "Payslip for May 2026 is now available",
+            "body_format": "HTML",
+            "attachment": {
+              "type": "PDF",
+              "filename": "PAYSLIP_EMP-001_MAY-2026.pdf"
+            },
+            "sent_at": "timestamp",
+            "delivery_status": "SUCCESS"
+          },
+          {
+            "step_id": 5,
+            "name": "Update ESS Portal",
+            "actor": "ESS (Employee Self Service) Portal",
+            "description": "Make payslip available for download",
+            "availability": {
+              "portal_url": "/ess/payslips",
+              "payslip_list_updated": true,
+              "can_download": true,
+              "can_view_breakdown": true
+            }
+          }
+        ]
+      },
+      "phase_6": {
+        "name": "Payment & Archival",
+        "description": "Process salary payments and archive records",
+        "sequence": 6,
+        "status": "COMPLETED",
+        "steps": [
+          {
+            "step_id": 1,
+            "name": "Generate Payment File",
+            "actor": "Finance Service",
+            "description": "Create bank payment instruction file",
+            "format": "NEFT / RTGS / Bulk Transfer",
+            "file_structure": {
+              "company_id": "UUID",
+              "payment_date": "2026-06-01",
+              "total_amount": "Calculate sum of net_pay",
+              "employee_details": [
+                {
+                  "employee_id": "EMP-001",
+                  "employee_name": "Rahul Kumar",
+                  "bank_account": "1234567890",
+                  "ifsc_code": "SBIN0001234",
+                  "amount": 76987.50
+                }
+              ]
+            }
+          },
+          {
+            "step_id": 2,
+            "name": "Submit for Payment Processing",
+            "actor": "Finance Team",
+            "description": "Process payment through bank",
+            "bank_integration": "Direct bank API or SFTP",
+            "status": "SUBMITTED_FOR_PAYMENT"
+          },
+          {
+            "step_id": 3,
+            "name": "Update Payroll Status",
+            "actor": "PayrollService",
+            "description": "Mark payroll as paid",
+            "update": {
+              "payroll_run_id": "UUID",
+              "status": "PAID",
+              "paid_date": "2026-06-01"
+            }
+          },
+          {
+            "step_id": 4,
+            "name": "Archive Records",
+            "actor": "ArchiveService",
+            "description": "Store payroll records for audit",
+            "archive_includes": [
+              "Payroll Run record",
+              "Payslip PDF",
+              "Calculation details",
+              "Payment confirmation",
+              "Employee correspondence"
+            ],
+            "retention_period": "7 years (as per law)",
+            "access": "Read-only for audit purposes"
+          },
+          {
+            "step_id": 5,
+            "name": "Audit Log Entry",
+            "actor": "AuditService",
+            "description": "Log all payroll actions",
+            "log_entry": {
+              "user_id": "UUID",
+              "action": "PAYROLL_PROCESSED",
+              "entity_type": "PAYROLL_RUN",
+              "entity_id": "UUID",
+              "old_values": {},
+              "new_values": {
+                "status": "PAID",
+                "paid_date": "2026-06-01"
+              },
+              "ip_address": "192.168.1.100",
+              "timestamp": "timestamp"
+            },
+            "table": "audit_logs"
+          }
+        ]
+      }
+    },
+    "entities": {
+      "salary_structure": {
+        "table_name": "salary_structures",
+        "fields": {
+          "id": "UUID PK",
+          "company_id": "UUID FK",
+          "employee_id": "UUID FK",
+          "basic_salary": "DECIMAL",
+          "hra": "DECIMAL",
+          "transport_allowance": "DECIMAL",
+          "medical_allowance": "DECIMAL",
+          "special_allowance": "DECIMAL",
+          "performance_bonus": "DECIMAL",
+          "overtime_pay": "DECIMAL",
+          "shift_allowance": "DECIMAL",
+          "other_allowances": "DECIMAL",
+          "provident_fund": "DECIMAL",
+          "esi": "DECIMAL",
+          "professional_tax": "DECIMAL",
+          "income_tax": "DECIMAL",
+          "loan_recovery": "DECIMAL",
+          "advance_recovery": "DECIMAL",
+          "other_deductions": "DECIMAL",
+          "gross_salary": "DECIMAL",
+          "net_salary": "DECIMAL",
+          "effective_from": "DATE",
+          "effective_to": "DATE",
+          "is_active": "BOOLEAN",
+          "created_at": "TIMESTAMP",
+          "updated_at": "TIMESTAMP"
+        }
+      },
+      "payroll_run": {
+        "table_name": "payroll_runs",
+        "fields": {
+          "id": "UUID PK",
+          "company_id": "UUID FK",
+          "employee_id": "UUID FK",
+          "month": "INTEGER",
+          "year": "INTEGER",
+          "gross_pay": "DECIMAL",
+          "pf": "DECIMAL",
+          "esi": "DECIMAL",
+          "tds": "DECIMAL",
+          "professional_tax": "DECIMAL",
+          "bonus": "DECIMAL",
+          "arrears": "DECIMAL",
+          "overtime_pay": "DECIMAL",
+          "loan_recovery": "DECIMAL",
+          "total_deductions": "DECIMAL",
+          "net_pay": "DECIMAL",
+          "status": "VARCHAR (CALCULATED/LOCKED/PAID)",
+          "processed_date": "DATE",
+          "processed_by": "UUID FK",
+          "created_at": "TIMESTAMP",
+          "updated_at": "TIMESTAMP"
+        }
+      },
+      "employee": {
+        "table_name": "employees",
+        "key_fields": [
+          "id",
+          "employee_id",
+          "first_name",
+          "last_name",
+          "email",
+          "department_id",
+          "position_id",
+          "date_of_joining",
+          "employment_status"
+        ]
+      }
+    },
+    "calculations": {
+      "provident_fund": {
+        "name": "Provident Fund",
+        "type": "Statutory Deduction",
+        "formula": "12% of PF Wages",
+        "pf_wages_formula": "min(Basic Salary + DA, 15000)",
+        "caps_and_limits": {
+          "max_pf_wages": 15000,
+          "employee_rate": "12%",
+          "employer_rate": "3.67%",
+          "eps_rate": "0.0833%"
+        },
+        "example": {
+          "basic": 50000,
+          "da": 0,
+          "pf_wages": 15000,
+          "employee_contribution": 1800,
+          "employer_contribution": 550.50
+        }
+      },
+      "esi": {
+        "name": "Employee State Insurance",
+        "type": "Statutory Deduction",
+        "formula": "0.75% of Gross Salary",
+        "conditions": {
+          "applicable_if": "Gross Salary <= 21000",
+          "employee_rate": "0.75%",
+          "employer_rate": "3.25%"
+        },
+        "example": {
+          "gross_salary": 85000,
+          "applicable": false,
+          "amount": 0,
+          "reason": "Gross salary exceeds 21000 limit"
+        }
+      },
+      "professional_tax": {
+        "name": "Professional Tax",
+        "type": "Statutory Deduction",
+        "slabs": [
+          {
+            "monthly_gross": "<= 7500",
+            "tax": 0
+          },
+          {
+            "monthly_gross": "7501 - 10000",
+            "tax": 175
+          },
+          {
+            "monthly_gross": "> 10000",
+            "tax": 200
+          }
+        ],
+        "example": {
+          "monthly_gross": 85000,
+          "applicable_slab": "> 10000",
+          "tax": 200
+        }
+      },
+      "income_tax_tds": {
+        "name": "Tax Deducted at Source (TDS)",
+        "type": "Statutory Deduction",
+        "calculation_basis": "Annual Income",
+        "standard_deduction": 50000,
+        "tax_slabs": [
+          {
+            "range": "0 - 300000",
+            "rate": "0%"
+          },
+          {
+            "range": "300001 - 600000",
+            "rate": "5%"
+          },
+          {
+            "range": "600001 - 900000",
+            "rate": "10%"
+          },
+          {
+            "range": "900001 - 1200000",
+            "rate": "15%"
+          },
+          {
+            "range": "> 1200000",
+            "rate": "20%"
+          }
+        ],
+        "example": {
+          "annual_gross": 1020000,
+          "standard_deduction": 50000,
+          "taxable_amount": 970000,
+          "tax_calculation": [
+            "300000 × 0% = 0",
+            "300000 × 5% = 15000",
+            "300000 × 10% = 30000",
+            "70000 × 15% = 10500"
+          ],
+          "total_annual_tax": 55500,
+          "monthly_tds": 4625
+        }
+      },
+      "gratuity_fnf": {
+        "name": "Gratuity (Full and Final Settlement)",
+        "type": "Separation Calculation",
+        "formula": "(Last Basic × 15 × Years of Service) / 26",
+        "eligibility": {
+          "minimum_years_of_service": 5
+        },
+        "example": {
+          "last_basic": 60000,
+          "years_of_service": 7,
+          "gratuity": 241154
+        }
+      }
+    },
+    "api_endpoints": {
+      "base_url": "http://localhost:8085/api/v1/payroll",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/structures",
+          "description": "Fetch employee salary structure",
+          "query_params": {
+            "employee_id": "UUID"
+          },
+          "required_roles": [
+            "SUPER_ADMIN",
+            "HR_MANAGER",
+            "PAYROLL_MANAGER"
+          ],
+          "response": {
+            "status": 200,
+            "data": "SalaryStructure object"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/structures",
+          "description": "Create salary structure",
+          "body": "SalaryStructure object",
+          "required_roles": [
+            "SUPER_ADMIN",
+            "HR_MANAGER",
+            "PAYROLL_MANAGER"
+          ],
+          "response": {
+            "status": 201,
+            "data": "Created SalaryStructure"
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/structures/{id}",
+          "description": "Update salary structure",
+          "path_params": {
+            "id": "UUID"
+          },
+          "body": "Updated SalaryStructure fields",
+          "required_roles": [
+            "SUPER_ADMIN",
+            "HR_MANAGER",
+            "PAYROLL_MANAGER"
+          ],
+          "response": {
+            "status": 200,
+            "data": "Updated SalaryStructure"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/runs",
+          "description": "Fetch payroll runs for period",
+          "query_params": {
+            "company_id": "UUID",
+            "month": "INTEGER",
+            "year": "INTEGER"
+          },
+          "required_roles": [
+            "SUPER_ADMIN",
+            "HR_MANAGER",
+            "PAYROLL_MANAGER"
+          ],
+          "response": {
+            "status": 200,
+            "data": "List<PayrollRun>"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/runs/employee/{employeeId}",
+          "description": "Fetch payroll runs for employee",
+          "path_params": {
+            "employee_id": "UUID"
+          },
+          "required_roles": [
+            "SUPER_ADMIN",
+            "HR_MANAGER",
+            "PAYROLL_MANAGER",
+            "EMPLOYEE"
+          ],
+          "response": {
+            "status": 200,
+            "data": "List<PayrollRun>"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/runs/calculate",
+          "description": "Execute monthly payroll calculation",
+          "body": {
+            "company_id": "UUID",
+            "month": "INTEGER",
+            "year": "INTEGER"
+          },
+          "required_roles": [
+            "SUPER_ADMIN",
+            "PAYROLL_MANAGER"
+          ],
+          "response": {
+            "status": 200,
+            "data": "List<PayrollRun> with status CALCULATED"
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/runs/{id}/lock",
+          "description": "Lock payroll run (finalize)",
+          "path_params": {
+            "id": "UUID"
+          },
+          "required_roles": [
+            "SUPER_ADMIN",
+            "PAYROLL_MANAGER"
+          ],
+          "response": {
+            "status": 200,
+            "data": "PayrollRun with status LOCKED"
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/runs/{id}/unlock",
+          "description": "Unlock payroll run (for corrections)",
+          "path_params": {
+            "id": "UUID"
+          },
+          "required_roles": [
+            "SUPER_ADMIN",
+            "PAYROLL_MANAGER"
+          ],
+          "response": {
+            "status": 200,
+            "data": "PayrollRun with status CALCULATED"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/fnf/{employeeId}",
+          "description": "Calculate FnF settlement",
+          "path_params": {
+            "employee_id": "UUID"
+          },
+          "required_roles": [
+            "SUPER_ADMIN",
+            "HR_MANAGER",
+            "PAYROLL_MANAGER"
+          ],
+          "response": {
+            "status": 200,
+            "data": "FnFResponse with gratuity, deductions, net settlement"
+          }
+        }
+      ]
+    },
+    "rbac": {
+      "roles": [
+        {
+          "role": "SUPER_ADMIN",
+          "permissions": [
+            "create_payroll",
+            "update_payroll",
+            "lock_payroll",
+            "unlock_payroll",
+            "view_all_payrolls",
+            "calculate_fnf"
+          ]
+        },
+        {
+          "role": "PAYROLL_MANAGER",
+          "permissions": [
+            "create_payroll",
+            "update_payroll",
+            "lock_payroll",
+            "unlock_payroll",
+            "view_all_payrolls",
+            "calculate_fnf"
+          ]
+        },
+        {
+          "role": "HR_MANAGER",
+          "permissions": [
+            "create_salary_structure",
+            "update_salary_structure",
+            "view_all_payrolls",
+            "view_salary_structures"
+          ]
+        },
+        {
+          "role": "EMPLOYEE",
+          "permissions": [
+            "view_own_payslip",
+            "download_payslip",
+            "view_ytd_salary",
+            "download_form_16",
+            "view_tax_computation"
+          ]
+        }
+      ]
+    },
+    "database_tables": {
+      "salary_structures": "Employee pay configuration",
+      "salary_components": "Earnings/deduction line items",
+      "payroll_runs": "Monthly calculation results",
+      "employees": "Employee master data",
+      "audit_logs": "Audit trail of changes"
+    },
+    "status_flow": {
+      "payroll_run_status": [
+        "DRAFT",
+        "CALCULATED",
+        "LOCKED",
+        "PAID",
+        "ARCHIVED"
+      ],
+      "transitions": {
+        "DRAFT": ["CALCULATED"],
+        "CALCULATED": ["LOCKED", "DRAFT"],
+        "LOCKED": ["PAID", "CALCULATED"],
+        "PAID": ["ARCHIVED"]
+      }
+    },
+    "error_handling": {
+      "common_errors": [
+        {
+          "error": "Salary structure not found",
+          "status_code": 404,
+          "cause": "Employee ID doesn't have active salary structure"
+        },
+        {
+          "error": "Payroll run not found",
+          "status_code": 404,
+          "cause": "Invalid payroll run ID or month/year combination"
+        },
+        {
+          "error": "Cannot unlock locked payroll",
+          "status_code": 400,
+          "cause": "Trying to process payment on locked payroll"
+        },
+        {
+          "error": "Insufficient permissions",
+          "status_code": 403,
+          "cause": "User role doesn't have required permission"
+        },
+        {
+          "error": "Invalid salary structure data",
+          "status_code": 400,
+          "cause": "Negative values or inconsistent data"
+        }
+      ]
+    }
+  }
+}

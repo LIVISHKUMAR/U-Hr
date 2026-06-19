@@ -1,6 +1,6 @@
-import React from 'react';
-import { Card, Button, Badge } from '@uhr/design-system';
-import { usePendingApprovals, useMyRequests, useDecideApproval } from '../../hooks/useApprovals';
+import React, { useState } from 'react';
+import { Card, Button, Badge, Modal, ModalHeader, ModalBody, ModalFooter, Textarea } from '@uhr/design-system';
+import { usePendingApprovals, useMyRequests, useDecideApproval, useApprovalHistory, useApprovalComments, useAddApprovalComment } from '../../hooks/useApprovals';
 import { useAuthStore } from '../../store/authStore';
 
 const fallbackPending = [
@@ -84,6 +84,9 @@ export default function MyApprovalsPage() {
   const { data: mine } = useMyRequests(employeeId);
   const decide = useDecideApproval();
 
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState('');
+
   const pendingList = (pending && pending.length > 0) ? pending : fallbackPending;
   const mineList = (mine && mine.length > 0) ? mine : fallbackMine;
 
@@ -147,7 +150,7 @@ export default function MyApprovalsPage() {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '8px', marginLeft: '16px', flexShrink: 0 }}>
-                <Button size="sm" variant="ghost"><EyeIcon /> View</Button>
+                <Button size="sm" variant="ghost" onClick={() => setViewingId(a.id)}><EyeIcon /> View</Button>
                 <Button size="sm" variant="outline" onClick={() => handleReject(a.id)} disabled={decide.isPending}>
                   <XCircleIcon /> Reject
                 </Button>
@@ -195,13 +198,73 @@ export default function MyApprovalsPage() {
                   <Badge variant={statusVariant(r.status)} dot>{r.status}</Badge>
                 </td>
                 <td style={tdStyle}>
-                  <Button size="sm" variant="ghost"><EyeIcon /> View</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setViewingId(r.id)}><EyeIcon /> View</Button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </Card>
+
+      {viewingId && (
+        <Modal isOpen={!!viewingId} onClose={() => { setViewingId(null); setCommentText(''); }}>
+          <ModalHeader>Approval Details</ModalHeader>
+          <ModalBody>
+            <ApprovalDetail id={viewingId} onCommentText={setCommentText} commentText={commentText} />
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="outline" onClick={() => { setViewingId(null); setCommentText(''); }}>Close</Button>
+          </ModalFooter>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function ApprovalDetail({ id, commentText, onCommentText }: { id: string; commentText: string; onCommentText: (s: string) => void }) {
+  const { data: history } = useApprovalHistory(id);
+  const { data: comments } = useApprovalComments(id);
+  const addComment = useAddApprovalComment();
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div>
+        <h4 style={{ fontSize: '13px', fontWeight: 600, marginBottom: '8px' }}>Workflow History</h4>
+        {history && history.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {history.map((h: any, i: number) => (
+              <div key={h.id || i} style={{ fontSize: '12px', padding: '8px 12px', background: 'var(--color-bg-secondary, #f5f5f5)', borderRadius: '4px' }}>
+                <Badge variant="neutral">{h.action || h.eventType}</Badge> by {h.actorName || h.actorId} • {h.createdAt}
+                {h.comment && <div style={{ color: 'var(--color-text-secondary)', marginTop: '4px' }}>{h.comment}</div>}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>No history yet.</div>
+        )}
+      </div>
+      <div>
+        <h4 style={{ fontSize: '13px', fontWeight: 600, marginBottom: '8px' }}>Comments</h4>
+        {comments && comments.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {comments.map((c: any) => (
+              <div key={c.id} style={{ fontSize: '12px', padding: '8px 12px', background: 'var(--color-bg-secondary, #f5f5f5)', borderRadius: '4px' }}>
+                <div style={{ fontWeight: 600 }}>{c.actorName || c.actorId} • {c.createdAt}</div>
+                <div style={{ color: 'var(--color-text-secondary)', marginTop: '2px' }}>{c.comment || c.body}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>No comments.</div>
+        )}
+        <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+          <Textarea rows={2} value={commentText} onChange={(e: any) => onCommentText(e.target.value)} placeholder="Add a comment…" />
+          <Button size="sm" onClick={() => {
+            if (!commentText.trim()) return;
+            addComment.mutate({ id, data: { comment: commentText } });
+            onCommentText('');
+          }} disabled={addComment.isPending || !commentText.trim()}>Post</Button>
+        </div>
+      </div>
     </div>
   );
 }

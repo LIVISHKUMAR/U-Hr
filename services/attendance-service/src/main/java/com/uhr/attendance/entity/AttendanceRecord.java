@@ -39,7 +39,10 @@ public class AttendanceRecord {
     private Double overtimeHours;
 
     private Boolean isLate = false;
+    private Integer lateMinutes = 0;
     private Boolean isEarlyLeave = false;
+    private Boolean isRegularized = false;
+    private UUID regularizationId;
 
     private UUID shiftId;
 

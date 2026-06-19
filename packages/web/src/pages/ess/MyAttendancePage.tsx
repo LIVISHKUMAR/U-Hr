@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Card, Button, Badge } from '@uhr/design-system';
-import { useAttendanceRecords, useCheckIn, useCheckOut } from '../../hooks/useAttendance';
+import { Card, Button, Badge, Modal, ModalHeader, ModalBody, ModalFooter, Input, Select, Textarea } from '@uhr/design-system';
+import { useAttendanceRecords, useCheckIn, useCheckOut, useMyRegularizations, useCreateRegularization, useEmployeeAttendanceReport } from '../../hooks/useAttendance';
+import { useSubmitApproval } from '../../hooks/useApprovals';
 import { useAuthStore } from '../../store/authStore';
 
 const fallbackRecords = [
@@ -91,13 +92,29 @@ export default function MyAttendancePage() {
   const user = useAuthStore(s => s.user);
   const employeeId = user?.id || 'me';
   const { data: records } = useAttendanceRecords({ employeeId });
+  const { data: regularizations } = useMyRegularizations(employeeId);
+  const monthStart = new Date(); monthStart.setDate(1);
+  const monthEnd = new Date();
+  const { data: monthlyReport } = useEmployeeAttendanceReport(employeeId, {
+    from: monthStart.toISOString().slice(0, 10),
+    to: monthEnd.toISOString().slice(0, 10),
+  });
   const checkIn = useCheckIn();
   const checkOut = useCheckOut();
+  const createReg = useCreateRegularization();
+  const submitApproval = useSubmitApproval();
 
   const [checkedIn, setCheckedIn] = useState(false);
   const [checkInTime, setCheckInTime] = useState('');
+  const [showReg, setShowReg] = useState(false);
+  const [regDate, setRegDate] = useState('');
+  const [regType, setRegType] = useState('MISSED_CHECK_IN');
+  const [regIn, setRegIn] = useState('');
+  const [regOut, setRegOut] = useState('');
+  const [regReason, setRegReason] = useState('');
 
   const recordList = (records && records.length > 0) ? records : fallbackRecords;
+  const regList = regularizations || [];
 
   const daysPresent = recordList.filter((r: any) => r.status === 'PRESENT').length;
   const totalHours = recordList.reduce((sum: number, r: any) => sum + (r.workingHours || 0), 0);
@@ -187,7 +204,7 @@ export default function MyAttendancePage() {
               </Button>
             )}
             <Button variant="ghost"><HomeIcon /> WFH Request</Button>
-            <Button variant="ghost"><RefreshCwIcon /> Regularize</Button>
+            <Button variant="ghost" onClick={() => setShowReg(true)}><RefreshCwIcon /> Regularize</Button>
           </div>
         </div>
       </Card>
@@ -233,6 +250,97 @@ export default function MyAttendancePage() {
           </tbody>
         </table>
       </Card>
+
+      {regList.length > 0 && (
+        <Card padding="none" style={{ marginTop: '16px' }}>
+          <div style={{ padding: '16px', borderBottom: '1px solid var(--color-border)' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Recent Regularization Requests</h3>
+          </div>
+          <table style={tableStyle}>
+            <thead>
+              <tr>
+                <th style={thStyle}>Date</th>
+                <th style={thStyle}>Type</th>
+                <th style={thStyle}>Reason</th>
+                <th style={thStyle}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {regList.slice(0, 5).map((r: any, i: number) => (
+                <tr key={r.id || i} style={{ borderTop: '1px solid var(--color-border)', background: i % 2 === 0 ? 'transparent' : 'var(--color-bg-secondary, #f9f9f9)' }}>
+                  <td style={tdStyle}>{r.attendanceDate || r.date}</td>
+                  <td style={tdStyle}>{r.regularizationType || r.type}</td>
+                  <td style={tdStyle}>{r.reason}</td>
+                  <td style={tdStyle}>
+                    <Badge variant={r.status === 'APPROVED' ? 'success' : r.status === 'REJECTED' ? 'error' : 'warning'}>
+                      {r.status}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      {showReg && (
+        <Modal isOpen={showReg} onClose={() => setShowReg(false)}>
+          <ModalHeader>Request Regularization</ModalHeader>
+          <ModalBody>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <Input label="Date" type="date" value={regDate} onChange={(e: any) => setRegDate(e.target.value)} />
+              <Select
+                label="Type"
+                value={regType}
+                onChange={(e: any) => setRegType(e.target.value)}
+                options={[
+                  { value: 'MISSED_CHECK_IN', label: 'Missed Check-In' },
+                  { value: 'MISSED_CHECK_OUT', label: 'Missed Check-Out' },
+                  { value: 'WRONG_TIME', label: 'Wrong Time Recorded' },
+                  { value: 'FORGOT_PUNCH', label: 'Forgot to Punch' },
+                ]}
+              />
+              {regType !== 'MISSED_CHECK_IN' && (
+                <Input label="Corrected Check-In" type="time" value={regIn} onChange={(e: any) => setRegIn(e.target.value)} />
+              )}
+              {regType !== 'MISSED_CHECK_OUT' && (
+                <Input label="Corrected Check-Out" type="time" value={regOut} onChange={(e: any) => setRegOut(e.target.value)} />
+              )}
+              <Textarea label="Reason" rows={3} value={regReason} onChange={(e: any) => setRegReason(e.target.value)} />
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="outline" onClick={() => setShowReg(false)}>Cancel</Button>
+            <Button onClick={async () => {
+              if (!regDate) { alert('Please select a date'); return; }
+              try {
+                const created: any = await createReg.mutateAsync({
+                  employeeId,
+                  attendanceDate: regDate,
+                  regularizationType: regType,
+                  requestedInTime: regIn || null,
+                  requestedOutTime: regOut || null,
+                  reason: regReason,
+                });
+                await submitApproval.mutateAsync({
+                  requesterId: employeeId,
+                  entityType: 'ATTENDANCE_REGULARIZATION',
+                  entityId: created?.id || created?.regularizationId,
+                  workflowKey: 'ATTENDANCE_REGULARIZATION',
+                  title: `Regularization ${regDate} (${regType})`,
+                  payload: { date: regDate, type: regType, reason: regReason },
+                });
+                setShowReg(false);
+                setRegDate(''); setRegIn(''); setRegOut(''); setRegReason(''); setRegType('MISSED_CHECK_IN');
+              } catch (e: any) {
+                alert('Failed to submit regularization: ' + (e?.message || 'Unknown'));
+              }
+            }} disabled={createReg.isPending || submitApproval.isPending}>
+              {createReg.isPending || submitApproval.isPending ? 'Submitting…' : 'Submit'}
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -33,8 +33,21 @@ public class LeaveApplication {
     private UUID companyId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    // Phase 1.4 additions
+    private UUID policyId;
+    private UUID approvalRequestId;
+    private String workflowStatus = "NOT_SUBMITTED";
+    private Double workingDays;
+    private Double holidayDays = 0.0;
+
     @PrePersist
-    protected void onCreate() { createdAt = updatedAt = LocalDateTime.now(); numberOfDays = (double) (toDate.toEpochDay() - fromDate.toEpochDay() + 1); }
+    protected void onCreate() {
+        createdAt = updatedAt = LocalDateTime.now();
+        if (numberOfDays == null && fromDate != null && toDate != null) {
+            numberOfDays = (double) (toDate.toEpochDay() - fromDate.toEpochDay() + 1);
+        }
+    }
     @PreUpdate
     protected void onUpdate() { updatedAt = LocalDateTime.now(); }
 }

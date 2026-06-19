@@ -16,9 +16,19 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Resolves Spring Security authorities from the JWT issued by
+ * auth-service. Supports the RBAC v2 multi-role/permission shape
+ * ({@code roles} + {@code perms} claims) and falls back to the legacy
+ * {@code role} claim so existing tokens keep working.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -35,11 +45,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             String token = header.substring(7);
             try {
                 Claims claims = jwtService.parse(token);
+                String type = claims.get("type", String.class);
+                if (!"access".equals(type)) {
+                    chain.doFilter(request, response);
+                    return;
+                }
                 String userId = claims.getSubject();
-                String role = claims.get("role", String.class);
-                List<SimpleGrantedAuthority> auth = role != null
-                        ? List.of(new SimpleGrantedAuthority("ROLE_" + role))
-                        : List.of();
+                Collection<SimpleGrantedAuthority> auth = buildAuthorities(claims);
                 UsernamePasswordAuthenticationToken authToken =
                         new UsernamePasswordAuthenticationToken(UUID.fromString(userId), null, auth);
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
@@ -50,5 +62,27 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Collection<SimpleGrantedAuthority> buildAuthorities(Claims claims) {
+        Set<SimpleGrantedAuthority> result = new LinkedHashSet<>();
+        String legacyRole = claims.get("role", String.class);
+        if (legacyRole != null && !legacyRole.isBlank()) {
+            result.add(new SimpleGrantedAuthority("ROLE_" + legacyRole));
+        }
+        Object rolesClaim = claims.get("roles");
+        if (rolesClaim instanceof List<?> list) {
+            for (Object r : list) {
+                if (r != null) result.add(new SimpleGrantedAuthority("ROLE_" + r));
+            }
+        }
+        Object permsClaim = claims.get("perms");
+        if (permsClaim instanceof List<?> plist) {
+            for (Object p : plist) {
+                if (p != null) result.add(new SimpleGrantedAuthority("PERM_" + p));
+            }
+        }
+        return new ArrayList<>(result);
     }
 }

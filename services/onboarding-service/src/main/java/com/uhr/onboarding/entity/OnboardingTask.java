@@ -20,6 +20,8 @@ public class OnboardingTask {
     @Column(nullable = false)
     private UUID onboardingRecordId;
 
+    private UUID templateId;
+
     @Column(nullable = false)
     private String taskName;
 
@@ -32,6 +34,10 @@ public class OnboardingTask {
     private LocalDate completedDate;
 
     private String status;
+
+    private String priority;
+
+    private Integer sortOrder;
 
     private String notes;
 

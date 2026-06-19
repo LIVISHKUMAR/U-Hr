@@ -9,17 +9,19 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.17.0",
     "@uhr/design-system": "file:../design-system",
+    "axios": "^1.6.2",
+    "date-fns": "^3.0.6",
+    "i18next": "^26.3.1",
+    "lucide-react": "^0.303.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.21.0",
-    "zustand": "^4.4.7",
     "react-hook-form": "^7.49.0",
-    "@tanstack/react-query": "^5.17.0",
-    "axios": "^1.6.2",
+    "react-i18next": "^17.0.8",
+    "react-router-dom": "^6.21.0",
     "recharts": "^2.10.3",
-    "date-fns": "^3.0.6",
-    "lucide-react": "^0.303.0"
+    "zustand": "^4.4.7"
   },
   "devDependencies": {
     "@types/react": "^18.2.0",

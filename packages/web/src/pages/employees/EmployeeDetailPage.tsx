@@ -2,6 +2,8 @@ import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Button, Badge } from '@uhr/design-system';
 import { useEmployee } from '../../hooks/useEmployees';
+import { usePermission } from '../../hooks/usePermission';
+import SystemRolesTab from './SystemRolesTab';
 
 const fallback = {
   name: 'Sarah Chen', initials: 'SC', role: 'Senior Software Engineer', dept: 'Engineering',
@@ -21,7 +23,7 @@ const FieldRow: React.FC<{ label: string; value: string }> = ({ label, value }) 
   </div>
 );
 
-const tabs = ['Personal Information', 'Professional', 'Education', 'Documents', 'History'];
+const baseTabs = ['Personal Information', 'Professional', 'Education', 'Documents', 'History'];
 
 export default function EmployeeDetailPage() {
   const { id } = useParams();
@@ -29,6 +31,10 @@ export default function EmployeeDetailPage() {
   const { data, isLoading } = useEmployee(id || '');
   const emp = isLoading || !data ? fallback : data;
   const [activeTab, setActiveTab] = React.useState('Personal Information');
+  const perm = usePermission();
+
+  const canViewRoles = perm.hasPermission('PERM_rbac.user_role.read') || perm.hasRole('SUPER_ADMIN');
+  const tabs = canViewRoles ? [...baseTabs, 'System Roles'] : baseTabs;
 
   return (
     <div style={{ animation: 'slideUp 0.3s ease' }}>
@@ -134,6 +140,7 @@ export default function EmployeeDetailPage() {
         {activeTab === 'Education' && <p style={{ fontSize: '14px', lineHeight: '1.6', color: 'var(--color-text-secondary)' }}>{emp.education || 'BS Computer Science, Stanford University, 2014 (GPA: 3.8)'}</p>}
         {activeTab === 'Documents' && <p style={{ fontSize: '14px', lineHeight: '1.6', color: 'var(--color-text-secondary)' }}>{emp.documents || 'Resume, ID Proof, Education Certificates, Experience Letters uploaded.'}</p>}
         {activeTab === 'History' && <p style={{ fontSize: '14px', lineHeight: '1.6', color: 'var(--color-text-secondary)' }}>{emp.history || 'Joined as Software Engineer (2022). Promoted to Senior Developer (2023).'}</p>}
+        {activeTab === 'System Roles' && <SystemRolesTab userId={id || ''} />}
       </Card>
     </div>
   );

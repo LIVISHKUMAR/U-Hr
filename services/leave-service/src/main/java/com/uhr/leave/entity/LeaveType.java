@@ -31,6 +31,8 @@ public class LeaveType {
     private UUID companyId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private String category;
+    private Boolean isPaid = true;
     @PrePersist
     protected void onCreate() { createdAt = updatedAt = LocalDateTime.now(); }
     @PreUpdate

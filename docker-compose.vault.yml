@@ -1,0 +1,23 @@
+# docker-compose.vault.yml — HashiCorp Vault for secrets management.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.vault.yml up
+
+services:
+  vault:
+    image: hashicorp/vault:1.15
+    container_name: uhr-vault
+    cap_add:
+      - IPC_LOCK
+    ports: ['8200:8200']
+    environment:
+      VAULT_ADDR: 'http://0.0.0.0:8200'
+      VAULT_API_ADDR: 'http://127.0.0.1:8200'
+    volumes:
+      - vault_data:/vault/file
+      - ./config/vault-config.json:/vault/config/config.json:ro
+    command: vault server -config=/vault/config/config.json
+    restart: unless-stopped
+    networks:
+      - uhr-net
+
+volumes:
+  vault_data:

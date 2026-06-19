@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Card, Button, Input, Select, Badge, Modal, ModalHeader, ModalBody, ModalFooter, Textarea } from '@uhr/design-system';
-import { useMyLeaves, useLeaveBalances, useCreateLeave } from '../../hooks/useLeave';
+import { useMyLeaves, useLeaveBalances, useCreateLeave, useLeaveBalanceSummary, useHolidays, useMyPolicyAssignments, useEvaluateLeave, useLeaveTypes } from '../../hooks/useLeave';
 import { useSubmitApproval } from '../../hooks/useApprovals';
 import { useAuthStore } from '../../store/authStore';
 
@@ -85,19 +85,45 @@ const tdStyle: React.CSSProperties = { padding: '12px 16px', fontSize: '14px' };
 export default function MyLeavePage() {
   const user = useAuthStore(s => s.user);
   const employeeId = user?.id || 'me';
+  const currentYear = new Date().getFullYear();
   const { data: balances } = useLeaveBalances(employeeId);
   const { data: applications } = useMyLeaves(employeeId);
+  const { data: balanceSummary } = useLeaveBalanceSummary(employeeId, currentYear);
+  const { data: holidays } = useHolidays({ year: currentYear });
+  const { data: policyAssignments } = useMyPolicyAssignments(employeeId);
+  const { data: leaveTypes } = useLeaveTypes();
   const createLeave = useCreateLeave();
   const submitApproval = useSubmitApproval();
+  const evaluateLeave = useEvaluateLeave();
 
   const [showApply, setShowApply] = useState(false);
   const [leaveType, setLeaveType] = useState('CL');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [reason, setReason] = useState('');
+  const [evalResult, setEvalResult] = useState<any>(null);
 
   const balanceList = (balances && balances.length > 0) ? balances : fallbackBalances;
   const appList = (applications && applications.length > 0) ? applications : fallbackApplications;
+  const holidayList = (holidays && holidays.length > 0) ? holidays : [];
+  const upcomingHolidays = holidayList.slice(0, 5);
+
+  const handleEvaluate = async () => {
+    if (!fromDate || !toDate) return;
+    try {
+      const type = (leaveTypes || []).find((t: any) => t.code === leaveType);
+      if (!type) { alert('Unknown leave type'); return; }
+      const res = await evaluateLeave.mutateAsync({
+        employeeId,
+        leaveTypeId: type.id,
+        fromDate,
+        toDate,
+      });
+      setEvalResult(res);
+    } catch {
+      setEvalResult(null);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!fromDate || !toDate) { alert('Please select dates'); return; }
@@ -121,7 +147,7 @@ export default function MyLeavePage() {
         payload: { reason, days, type: leaveType },
       });
       setShowApply(false);
-      setFromDate(''); setToDate(''); setReason(''); setLeaveType('CL');
+      setFromDate(''); setToDate(''); setReason(''); setLeaveType('CL'); setEvalResult(null);
     } catch (e: any) {
       alert('Failed to submit leave: ' + (e?.message || 'Unknown error'));
     }
@@ -154,6 +180,43 @@ export default function MyLeavePage() {
             </div>
           </Card>
         ))}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '16px', marginBottom: '24px' }}>
+        <Card padding="md">
+          <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '12px' }}>My Leave Policy</h3>
+          {policyAssignments && policyAssignments.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {policyAssignments.map((p: any) => (
+                <div key={p.id || p.policyId} style={{ padding: '8px 12px', background: 'var(--color-bg-secondary, #f5f5f5)', borderRadius: '6px', fontSize: '13px' }}>
+                  <div style={{ fontWeight: 600 }}>{p.policyName || p.name}</div>
+                  <div style={{ color: 'var(--color-text-secondary)', fontSize: '12px', marginTop: '2px' }}>
+                    Annual: {p.annualQuota ?? '-'} • Accrual: {p.accrualType ?? 'monthly'} • Carry-forward: {p.maxCarryForward ?? 0}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+              {balanceSummary?.policyName || 'Default HR policy'} is currently applied.
+            </div>
+          )}
+        </Card>
+        <Card padding="md">
+          <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '12px' }}>Upcoming Holidays</h3>
+          {upcomingHolidays.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {upcomingHolidays.map((h: any) => (
+                <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '4px 0', borderBottom: '1px solid var(--color-border)' }}>
+                  <span>{h.name || h.holidayName}</span>
+                  <span style={{ color: 'var(--color-text-secondary)' }}>{h.date || h.holidayDate}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>No holidays configured yet.</div>
+          )}
+        </Card>
       </div>
 
       <Card padding="md" style={{ marginBottom: '16px' }}>
@@ -234,8 +297,21 @@ export default function MyLeavePage() {
                   { value: 'CO', label: 'Compensatory Off' },
                 ]}
               />
-              <Input label="From Date" type="date" value={fromDate} onChange={(e: any) => setFromDate(e.target.value)} />
-              <Input label="To Date" type="date" value={toDate} onChange={(e: any) => setToDate(e.target.value)} />
+              <Input label="From Date" type="date" value={fromDate} onChange={(e: any) => { setFromDate(e.target.value); setEvalResult(null); }} />
+              <Input label="To Date" type="date" value={toDate} onChange={(e: any) => { setToDate(e.target.value); setEvalResult(null); }} />
+              <Button variant="outline" size="sm" onClick={handleEvaluate} disabled={!fromDate || !toDate || evaluateLeave.isPending}>
+                {evaluateLeave.isPending ? 'Checking…' : 'Check Eligibility'}
+              </Button>
+              {evalResult && (
+                <div style={{ padding: '10px 12px', background: evalResult.eligible ? 'var(--color-success-bg, #e8f5e9)' : 'var(--color-error-bg, #fde8e8)', borderRadius: '6px', fontSize: '12px' }}>
+                  {evalResult.eligible ? (
+                    <>Eligible: {evalResult.netDays ?? evalResult.workingDays ?? '-'} working days will be deducted.
+                    {evalResult.willExceed && <div>Warning: exceeds available balance by {evalResult.exceedBy} days.</div>}</>
+                  ) : (
+                    <>Not eligible: {evalResult.reason || 'see policy rules'}</>
+                  )}
+                </div>
+              )}
               <Textarea label="Reason" rows={3} value={reason} onChange={(e: any) => setReason(e.target.value)} />
             </div>
           </ModalBody>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useTheme, Navigation, NavItem, NavGroup, NavDivider, Avatar } from '@uhr/design-system';
 import { useAuthStore } from '../store/authStore';
+import { useTranslation } from 'react-i18next';
 
 const icons = {
   dashboard: <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.5"/></svg>,
@@ -31,27 +32,55 @@ const navItems = [
     { path: '/attendance', label: 'Attendance', icon: icons.attendance },
     { path: '/leave', label: 'Leave', icon: icons.leave },
     { path: '/payroll', label: 'Payroll', icon: icons.payroll },
+    { path: '/reports', label: 'Reports', icon: icons.analytics },
   ]},
   { group: 'Self Service', items: [
     { path: '/me', label: 'My Profile', icon: icons.profile },
     { path: '/me/attendance', label: 'My Attendance', icon: icons.attendance },
     { path: '/me/leave', label: 'My Leave', icon: icons.leave },
     { path: '/me/payslips', label: 'My Payslips', icon: icons.payslips },
+    { path: '/expense-claims', label: 'Expense Claims', icon: icons.payslips },
     { path: '/me/approvals', label: 'My Approvals', icon: icons.approvals },
+    { path: '/me/inbox', label: 'Inbox', icon: icons.approvals },
+    { path: '/me/profile-updates', label: 'My Profile Updates', icon: icons.profile },
+    { path: '/team/approvals', label: 'Team Approvals', icon: icons.approvals },
+    { path: '/team/profile-updates', label: 'Team Profile Updates', icon: icons.profile },
+    { path: '/manager', label: 'Manager Hub', icon: icons.dashboard },
   ]},
   { group: 'Talent', items: [
     { path: '/recruitment', label: 'Recruitment', icon: icons.recruitment },
     { path: '/onboarding', label: 'Onboarding', icon: icons.onboarding },
     { path: '/performance', label: 'Performance', icon: icons.performance },
     { path: '/training', label: 'Training', icon: icons.training },
+    { path: '/training/nominations', label: 'Training Nominations', icon: icons.training },
+    { path: '/succession', label: 'Succession', icon: icons.org },
+    { path: '/engagement', label: 'Engagement', icon: icons.analytics },
   ]},
   { group: 'Organization', items: [
     { path: '/benefits', label: 'Benefits', icon: icons.benefits },
     { path: '/compliance', label: 'Compliance', icon: icons.compliance },
     { path: '/separation', label: 'Separation', icon: icons.separation },
+    { path: '/integrations', label: 'Integrations', icon: icons.settings },
+    { path: '/sso-mfa', label: 'SSO & MFA', icon: icons.settings },
+    { path: '/advanced-reports', label: 'Advanced Reports', icon: icons.analytics },
     { path: '/analytics', label: 'Analytics', icon: icons.analytics },
     { path: '/organization', label: 'Org Structure', icon: icons.org },
     { path: '/settings', label: 'Settings', icon: icons.settings },
+  ]},
+  { group: 'Admin', items: [
+    { path: '/admin/roles', label: 'Roles', icon: icons.settings },
+    { path: '/admin/permissions', label: 'Permissions', icon: icons.settings },
+    { path: '/admin/user-roles', label: 'User Roles', icon: icons.settings },
+    { path: '/admin/field-permissions', label: 'Field Perms', icon: icons.settings },
+    { path: '/admin/feature-flags', label: 'Feature Flags', icon: icons.settings },
+    { path: '/admin/leave-policies', label: 'Leave Policies', icon: icons.leave },
+    { path: '/admin/attendance-rules', label: 'Att. Rules', icon: icons.attendance },
+    { path: '/admin/documents', label: 'Documents', icon: icons.compliance },
+    { path: '/admin/workflows', label: 'Workflows', icon: icons.approvals },
+    { path: '/admin/compliance-data', label: 'Compliance', icon: icons.compliance },
+    { path: '/admin/data-retention', label: 'Data Retention', icon: icons.settings },
+    { path: '/admin/ai-recommendations', label: 'AI Rules', icon: icons.analytics },
+    { path: '/payroll/countries', label: 'Countries', icon: icons.payroll },
   ]},
 ];
 
@@ -60,11 +89,19 @@ export default function DashboardLayout() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const { i18n } = useTranslation();
   const isNeo = theme === 'neobrutalism';
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
   const sidebarWidth = sidebarCollapsed ? 0 : 260;
+
+  const toggleLanguage = () => {
+    const newLang = i18n.language === 'en' ? 'ar' : 'en';
+    i18n.changeLanguage(newLang);
+    localStorage.setItem('uhr-language', newLang);
+    document.documentElement.dir = newLang === 'ar' ? 'rtl' : 'ltr';
+  };
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--color-light)' }}>
@@ -176,6 +213,20 @@ export default function DashboardLayout() {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
+              onClick={toggleLanguage}
+              style={{
+                background: 'none', border: 'none', cursor: 'pointer', height: 36,
+                borderRadius: isNeo ? '6px' : '8px', display: 'flex', alignItems: 'center',
+                justifyContent: 'center', color: isNeo ? '#fff' : 'var(--color-text-primary)',
+                backgroundColor: isNeo ? 'var(--color-primary)' : 'var(--color-light)',
+                fontSize: '14px', fontWeight: 600, padding: '0 12px', gap: '6px',
+                transition: 'all 0.15s ease',
+              }}
+              title={`Switch to ${i18n.language === 'en' ? 'Arabic' : 'English'}`}
+            >
+              <span>{i18n.language === 'en' ? 'عربي' : 'EN'}</span>
+            </button>
+            <button
               onClick={toggleTheme}
               style={{
                 background: 'none', border: 'none', cursor: 'pointer', height: 36,
@@ -256,11 +307,22 @@ function getPageTitle(path: string): string {
   const map: Record<string, string> = {
     '/': 'Dashboard', '/employees': 'Employees', '/attendance': 'Attendance',
     '/leave': 'Leave', '/payroll': 'Payroll', '/recruitment': 'Recruitment',
-    '/onboarding': 'Onboarding', '/performance': 'Performance', '/training': 'Training',
-    '/benefits': 'Benefits', '/compliance': 'Compliance', '/separation': 'Separation',
+    '/onboarding': 'Onboarding', '/performance': 'Performance',     '/training': 'Training',
+    '/training/nominations': 'Training Nominations',
+    '/benefits': 'Benefits', '/compliance': 'Compliance', '/separation': 'Separation', '/integrations': 'Integrations', '/sso-mfa': 'SSO & MFA', '/advanced-reports': 'Advanced Reports',
     '/analytics': 'Analytics', '/organization': 'Org Structure', '/settings': 'Settings',
     '/me': 'My Profile', '/me/attendance': 'My Attendance', '/me/leave': 'My Leave',
-    '/me/payslips': 'My Payslips', '/me/approvals': 'My Approvals',
+    '/me/payslips': 'My Payslips',     '/expense-claims': 'Expense Claims',
+    '/me/approvals': 'My Approvals',
+    '/me/inbox': 'Inbox', '/team/approvals': 'Team Approvals', '/reports': 'Reports',
+    '/me/profile-updates': 'Profile Updates',
+    '/team/profile-updates': 'Team Profile Updates',
+    '/admin/leave-policies': 'Leave Policies',
+    '/admin/attendance-rules': 'Attendance Rules',
+    '/admin/documents': 'Documents',
+    '/admin/workflows': 'Workflows',
+    '/admin/compliance-data': 'Compliance Data',
+    '/manager': 'Manager Hub',
   };
   return map[path] || 'U Hr';
 }

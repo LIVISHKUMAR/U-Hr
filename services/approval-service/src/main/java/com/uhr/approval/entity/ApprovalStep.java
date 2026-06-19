@@ -39,6 +39,11 @@ public class ApprovalStep {
 
     private String status = "PENDING";
 
+    // Phase 1.5 additions
+    private UUID assignedToUserId;
+    private UUID delegatedFromUserId;
+    private Integer escalationLevel = 0;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

@@ -1,8 +1,6 @@
 package com.uhr.performance.controller;
 
-import com.uhr.performance.entity.Appraisal;
-import com.uhr.performance.entity.AppraisalCycle;
-import com.uhr.performance.entity.Goal;
+import com.uhr.performance.entity.*;
 import com.uhr.performance.service.PerformanceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -11,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -18,104 +17,94 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PerformanceController {
 
-    private final PerformanceService performanceService;
+    private final PerformanceService service;
 
-    @PostMapping("/cycles")
+    // --- Stats ---
+    @GetMapping("/stats")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER')")
-    public ResponseEntity<AppraisalCycle> createCycle(@RequestBody AppraisalCycle cycle) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(performanceService.createCycle(cycle));
-    }
+    public ResponseEntity<Map<String, Object>> getStats() { return ResponseEntity.ok(service.getStats()); }
 
-    @PutMapping("/cycles/{id}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER')")
-    public ResponseEntity<AppraisalCycle> updateCycle(@PathVariable UUID id, @RequestBody AppraisalCycle cycle) {
-        return ResponseEntity.ok(performanceService.updateCycle(id, cycle));
-    }
+    // --- Cycles ---
+    @GetMapping("/cycles") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<AppraisalCycle>> getAllCycles() { return ResponseEntity.ok(service.getAllCycles()); }
+    @GetMapping("/cycles/{id}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<AppraisalCycle> getCycle(@PathVariable UUID id) { return ResponseEntity.ok(service.getCycle(id)); }
+    @PostMapping("/cycles") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER')")
+    public ResponseEntity<AppraisalCycle> createCycle(@RequestBody AppraisalCycle c) { return ResponseEntity.status(HttpStatus.CREATED).body(service.createCycle(c)); }
+    @PutMapping("/cycles/{id}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER')")
+    public ResponseEntity<AppraisalCycle> updateCycle(@PathVariable UUID id, @RequestBody AppraisalCycle c) { return ResponseEntity.ok(service.updateCycle(id, c)); }
+    @DeleteMapping("/cycles/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> deleteCycle(@PathVariable UUID id) { service.deleteCycle(id); return ResponseEntity.noContent().build(); }
 
-    @DeleteMapping("/cycles/{id}")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<Void> deleteCycle(@PathVariable UUID id) {
-        performanceService.deleteCycle(id);
-        return ResponseEntity.noContent().build();
-    }
+    // --- Goals ---
+    @GetMapping("/goals") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<Goal>> getAllGoals() { return ResponseEntity.ok(service.getAllGoals()); }
+    @GetMapping("/goals/employee/{employeeId}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<Goal>> getGoalsByEmployee(@PathVariable UUID employeeId) { return ResponseEntity.ok(service.getGoalsByEmployee(employeeId)); }
+    @GetMapping("/goals/cycle/{cycleId}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<Goal>> getGoalsByCycle(@PathVariable UUID cycleId) { return ResponseEntity.ok(service.getGoalsByCycle(cycleId)); }
+    @GetMapping("/goals/{id}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Goal> getGoal(@PathVariable UUID id) { return ResponseEntity.ok(service.getGoal(id)); }
+    @PostMapping("/goals") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
+    public ResponseEntity<Goal> createGoal(@RequestBody Goal g) { return ResponseEntity.status(HttpStatus.CREATED).body(service.createGoal(g)); }
+    @PutMapping("/goals/{id}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
+    public ResponseEntity<Goal> updateGoal(@PathVariable UUID id, @RequestBody Goal g) { return ResponseEntity.ok(service.updateGoal(id, g)); }
+    @DeleteMapping("/goals/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> deleteGoal(@PathVariable UUID id) { service.deleteGoal(id); return ResponseEntity.noContent().build(); }
 
-    @GetMapping("/cycles/{id}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
-    public ResponseEntity<AppraisalCycle> getCycle(@PathVariable UUID id) {
-        return ResponseEntity.ok(performanceService.getCycle(id));
-    }
+    // --- Appraisals ---
+    @GetMapping("/appraisals") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<Appraisal>> getAllAppraisals() { return ResponseEntity.ok(service.getAllAppraisals()); }
+    @GetMapping("/appraisals/employee/{employeeId}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<Appraisal>> getAppraisalsByEmployee(@PathVariable UUID employeeId) { return ResponseEntity.ok(service.getAppraisalsByEmployee(employeeId)); }
+    @GetMapping("/appraisals/cycle/{cycleId}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<Appraisal>> getAppraisalsByCycle(@PathVariable UUID cycleId) { return ResponseEntity.ok(service.getAppraisalsByCycle(cycleId)); }
+    @GetMapping("/appraisals/{id}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Appraisal> getAppraisal(@PathVariable UUID id) { return ResponseEntity.ok(service.getAppraisal(id)); }
+    @PostMapping("/appraisals") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
+    public ResponseEntity<Appraisal> createAppraisal(@RequestBody Appraisal a) { return ResponseEntity.status(HttpStatus.CREATED).body(service.createAppraisal(a)); }
+    @PutMapping("/appraisals/{id}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
+    public ResponseEntity<Appraisal> updateAppraisal(@PathVariable UUID id, @RequestBody Appraisal a) { return ResponseEntity.ok(service.updateAppraisal(id, a)); }
+    @DeleteMapping("/appraisals/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> deleteAppraisal(@PathVariable UUID id) { service.deleteAppraisal(id); return ResponseEntity.noContent().build(); }
+    @PostMapping("/appraisals/{id}/calculate") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER')")
+    public ResponseEntity<Appraisal> calculateFinalRating(@PathVariable UUID id) { return ResponseEntity.ok(service.calculateFinalRating(id)); }
 
-    @GetMapping("/cycles")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
-    public ResponseEntity<List<AppraisalCycle>> getAllCycles() {
-        return ResponseEntity.ok(performanceService.getAllCycles());
-    }
+    // --- Feedback ---
+    @GetMapping("/feedback/employee/{employeeId}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<PerformanceFeedback>> getFeedbackByEmployee(@PathVariable UUID employeeId) { return ResponseEntity.ok(service.getFeedbackByEmployee(employeeId)); }
+    @GetMapping("/feedback/appraisal/{appraisalId}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<PerformanceFeedback>> getFeedbackByAppraisal(@PathVariable UUID appraisalId) { return ResponseEntity.ok(service.getFeedbackByAppraisal(appraisalId)); }
+    @GetMapping("/feedback/cycle/{cycleId}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<PerformanceFeedback>> getFeedbackByCycle(@PathVariable UUID cycleId) { return ResponseEntity.ok(service.getFeedbackByCycle(cycleId)); }
+    @GetMapping("/feedback/{id}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<PerformanceFeedback> getFeedback(@PathVariable UUID id) { return ResponseEntity.ok(service.getFeedback(id)); }
+    @PostMapping("/feedback") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<PerformanceFeedback> submitFeedback(@RequestBody PerformanceFeedback fb) { return ResponseEntity.status(HttpStatus.CREATED).body(service.submitFeedback(fb)); }
+    @DeleteMapping("/feedback/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> deleteFeedback(@PathVariable UUID id) { service.deleteFeedback(id); return ResponseEntity.noContent().build(); }
+    @GetMapping("/feedback/summary") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, Object>> getFeedbackSummary(@RequestParam UUID employeeId, @RequestParam UUID cycleId) { return ResponseEntity.ok(service.getFeedbackSummary(employeeId, cycleId)); }
 
-    @PostMapping("/goals")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
-    public ResponseEntity<Goal> createGoal(@RequestBody Goal goal) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(performanceService.createGoal(goal));
-    }
+    // --- Competencies ---
+    @GetMapping("/competencies") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<Competency>> getCompetencies(@RequestParam UUID companyId) { return ResponseEntity.ok(service.getCompetencies(companyId)); }
+    @GetMapping("/competencies/{id}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Competency> getCompetency(@PathVariable UUID id) { return ResponseEntity.ok(service.getCompetency(id)); }
+    @PostMapping("/competencies") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER')")
+    public ResponseEntity<Competency> createCompetency(@RequestBody Competency c) { return ResponseEntity.status(HttpStatus.CREATED).body(service.createCompetency(c)); }
+    @PutMapping("/competencies/{id}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER')")
+    public ResponseEntity<Competency> updateCompetency(@PathVariable UUID id, @RequestBody Competency c) { return ResponseEntity.ok(service.updateCompetency(id, c)); }
+    @DeleteMapping("/competencies/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> deleteCompetency(@PathVariable UUID id) { service.deleteCompetency(id); return ResponseEntity.noContent().build(); }
 
-    @PutMapping("/goals/{id}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
-    public ResponseEntity<Goal> updateGoal(@PathVariable UUID id, @RequestBody Goal goal) {
-        return ResponseEntity.ok(performanceService.updateGoal(id, goal));
-    }
-
-    @DeleteMapping("/goals/{id}")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<Void> deleteGoal(@PathVariable UUID id) {
-        performanceService.deleteGoal(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("/goals/{id}")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<Goal> getGoal(@PathVariable UUID id) {
-        return ResponseEntity.ok(performanceService.getGoal(id));
-    }
-
-    @GetMapping("/goals")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<List<Goal>> getAllGoals() {
-        return ResponseEntity.ok(performanceService.getAllGoals());
-    }
-
-    @PostMapping("/appraisals")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
-    public ResponseEntity<Appraisal> createAppraisal(@RequestBody Appraisal appraisal) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(performanceService.createAppraisal(appraisal));
-    }
-
-    @PutMapping("/appraisals/{id}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
-    public ResponseEntity<Appraisal> updateAppraisal(@PathVariable UUID id, @RequestBody Appraisal appraisal) {
-        return ResponseEntity.ok(performanceService.updateAppraisal(id, appraisal));
-    }
-
-    @DeleteMapping("/appraisals/{id}")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<Void> deleteAppraisal(@PathVariable UUID id) {
-        performanceService.deleteAppraisal(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("/appraisals/{id}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
-    public ResponseEntity<Appraisal> getAppraisal(@PathVariable UUID id) {
-        return ResponseEntity.ok(performanceService.getAppraisal(id));
-    }
-
-    @GetMapping("/appraisals")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
-    public ResponseEntity<List<Appraisal>> getAllAppraisals() {
-        return ResponseEntity.ok(performanceService.getAllAppraisals());
-    }
-
-    @PostMapping("/appraisals/{id}/calculate")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER')")
-    public ResponseEntity<Appraisal> calculateFinalRating(@PathVariable UUID id) {
-        return ResponseEntity.ok(performanceService.calculateFinalRating(id));
-    }
+    // --- Competency Assessments ---
+    @GetMapping("/assessments/employee/{employeeId}") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<CompetencyAssessment>> getAssessmentsByEmployee(@PathVariable UUID employeeId) { return ResponseEntity.ok(service.getAssessmentsByEmployee(employeeId)); }
+    @PostMapping("/assessments") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
+    public ResponseEntity<CompetencyAssessment> createAssessment(@RequestBody CompetencyAssessment ca) { return ResponseEntity.status(HttpStatus.CREATED).body(service.createAssessment(ca)); }
+    @PutMapping("/assessments/{id}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','HR_MANAGER','DEPARTMENT_MANAGER')")
+    public ResponseEntity<CompetencyAssessment> updateAssessment(@PathVariable UUID id, @RequestBody CompetencyAssessment ca) { return ResponseEntity.ok(service.updateAssessment(id, ca)); }
+    @DeleteMapping("/assessments/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> deleteAssessment(@PathVariable UUID id) { service.deleteAssessment(id); return ResponseEntity.noContent().build(); }
 }

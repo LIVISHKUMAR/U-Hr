@@ -25,6 +25,7 @@ public class Separation {
     private String status;
     private boolean isNoticePeriodBuyout;
     private Double buyoutAmount;
+    private LocalDateTime approvedAt;
     @Column(nullable = false)
     private UUID companyId;
     private LocalDateTime createdAt;

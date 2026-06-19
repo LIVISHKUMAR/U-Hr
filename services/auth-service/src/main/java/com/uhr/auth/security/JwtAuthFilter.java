@@ -17,9 +17,27 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Validates the incoming JWT and translates its claims into Spring Security
+ * {@link org.springframework.security.core.GrantedAuthority} instances.
+ *
+ * Authority schema (backward compatible):
+ * <ul>
+ *   <li>{@code ROLE_<X>}  – one per role in {@code roles} claim and one for the legacy {@code role} claim.</li>
+ *   <li>{@code PERM_<x.y>} – one per permission in {@code perms} claim (e.g. {@code PERM_employee.read}).</li>
+ * </ul>
+ *
+ * This means existing {@code @PreAuthorize("hasRole('SUPER_ADMIN')")}
+ * checks keep working while new code can use
+ * {@code @PreAuthorize("hasAuthority('PERM_employee.read')")}.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -48,12 +66,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     return;
                 }
                 String userId = claims.getSubject();
-                String role = claims.get("role", String.class);
-                List<SimpleGrantedAuthority> auth = role != null
-                        ? List.of(new SimpleGrantedAuthority("ROLE_" + role))
-                        : List.of();
+                Collection<SimpleGrantedAuthority> authorities = buildAuthorities(claims);
                 UsernamePasswordAuthenticationToken authToken =
-                        new UsernamePasswordAuthenticationToken(UUID.fromString(userId), null, auth);
+                        new UsernamePasswordAuthenticationToken(UUID.fromString(userId), null, authorities);
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authToken);
             } catch (Exception ex) {
@@ -62,5 +77,27 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Collection<SimpleGrantedAuthority> buildAuthorities(Claims claims) {
+        Set<SimpleGrantedAuthority> result = new LinkedHashSet<>();
+        String legacyRole = claims.get("role", String.class);
+        if (legacyRole != null && !legacyRole.isBlank()) {
+            result.add(new SimpleGrantedAuthority("ROLE_" + legacyRole));
+        }
+        Object rolesClaim = claims.get("roles");
+        if (rolesClaim instanceof List<?> list) {
+            for (Object r : list) {
+                if (r != null) result.add(new SimpleGrantedAuthority("ROLE_" + r));
+            }
+        }
+        Object permsClaim = claims.get("perms");
+        if (permsClaim instanceof List<?> plist) {
+            for (Object p : plist) {
+                if (p != null) result.add(new SimpleGrantedAuthority("PERM_" + p));
+            }
+        }
+        return new ArrayList<>(result);
     }
 }
